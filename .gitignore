@@ -8,7 +8,7 @@ build-eclipse/
 build-eclipse-acceptance/
 build-test/
 build-implementation/
-
+build
 build-android/
 build-android-armhf/
 build-android-boundaries/

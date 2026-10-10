@@ -70,6 +70,13 @@ class Sight : public wxObject {
 public:
   enum Type { ALTITUDE, AZIMUTH, LUNAR, HORIZON };
   enum HorizonEvent { SUNRISE, SUNSET };
+  enum ArtificialHorizonType {
+    REFLECTIVE_LIQUID_HORIZON,  // elevation readings require division by 2
+                                // correction due to reflection on liquid
+                                // surface
+    BUBBLE_HORIZON  // readings that provide level reference directly and
+                    // do not require division by 2 correction
+  };
   enum BodyLimb {
     LOWER = 0,
     LUNAR_NEAR = 0,
@@ -195,6 +202,7 @@ public:
   bool m_DipShort;            // DIP Short ?
   double m_DipShortDistance;  // DIP Short distance
   bool m_ArtificialHorizon;   // Artificial Horizon ?
+  int m_ArtificialHorizonType = REFLECTIVE_LIQUID_HORIZON;
 
   double m_ShiftNm;              // direction to move points
   double m_ShiftBearing;         // direction to move points

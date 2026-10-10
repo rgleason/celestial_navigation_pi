@@ -158,6 +158,11 @@ Sight::Sight(Type type, wxString body, BodyLimb bodylimb, wxDateTime datetime,
   pConf->Read(_T("DefaultDIPShort"), &m_DipShort, 0);
   pConf->Read(_T("DefaultDIPShortDistance"), &m_DipShortDistance, 0);
   pConf->Read(_T("DefaultArtificialHorizon"), &m_ArtificialHorizon, 0);
+  pConf->Read(_T("DefaultArtificialHorizonType"), &m_ArtificialHorizonType,
+              REFLECTIVE_LIQUID_HORIZON);
+  if (m_ArtificialHorizonType != REFLECTIVE_LIQUID_HORIZON &&
+      m_ArtificialHorizonType != BUBBLE_HORIZON)
+    m_ArtificialHorizonType = REFLECTIVE_LIQUID_HORIZON;
 
   const auto& defaultPalette = DefaultSightPaletteIndices();
   const auto& entry = SightPalette()[defaultPalette[s_lastsightcolor]];
@@ -658,8 +663,10 @@ std::string Sight::AndroidLunarInputs(double clockOffset) const {
       m_LunarCourseTrue, m_LunarSpeedKnots, m_EyeHeight, m_Temperature, m_Pressure,
       m_IndexError, m_DipShortDistance, m_DRLat, m_DRLon}) input << '|' << value;
   for (int value : {int(m_BodyLimb), int(m_LunarMoonLimb), int(m_LunarBodyLimb),
-      int(m_LunarBodyDistanceLimb), int(m_LunarSeparateTimes), int(m_LunarTimeIsWatch),
-      int(m_LunarMovingObserver), int(m_DipShort), int(m_ArtificialHorizon)}) input << '|' << value;
+                    int(m_LunarBodyDistanceLimb), int(m_LunarSeparateTimes),
+                    int(m_LunarTimeIsWatch), int(m_LunarMovingObserver),
+                    int(m_DipShort), int(m_ArtificialHorizon)})
+    input << '|' << value;
   input << '|' << eclipse::GetDut1Update().get();
   for (const char* filename : {"de440s.bsp", "moon_pa_de440_200625.bpc"}) {
     wxFileName file(celestial_navigation_pi::StandardPath() + "eclipse/" + filename);
@@ -927,14 +934,21 @@ ApparentAltitude = %.4f%c = %s\n"),
                        toSDMM_PlugIn(0, ApparentAltitude, true));
 
   if (m_ArtificialHorizon) {
-    m_CalcStr += wxString::Format(_("\nArtificial horizon\n\
+    if (m_ArtificialHorizonType ==
+        ArtificialHorizonType::REFLECTIVE_LIQUID_HORIZON) {
+      m_CalcStr += wxString::Format(_("\nArtificial horizon (mirror)\n\
 ApparentAltitude = ApparentAltitude / 2\n\
 ApparentAltitude = %.4f%c / 2 = %.4f%c\n"),
-                                  ApparentAltitude, 0x00B0,
-                                  ApparentAltitude / 2, 0x00B0);
-    ApparentAltitude /= 2;
+                                    ApparentAltitude, 0x00B0,
+                                    ApparentAltitude / 2, 0x00B0);
+      ApparentAltitude /= 2;
+    } else if (m_ArtificialHorizonType ==
+               ArtificialHorizonType::BUBBLE_HORIZON) {
+      m_CalcStr += wxString::Format(_("\nArtificial horizon (no mirror)\n\
+ApparentAltitude = %.4f%c \n"),
+                                    ApparentAltitude, 0x00B0);
+    }
   }
-
   /* Backsight ? */
   if (ApparentAltitude > 90) {
     m_CalcStr +=
