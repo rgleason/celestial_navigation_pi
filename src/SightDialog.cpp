@@ -158,9 +158,15 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_tDipShortDistance->SetValue(
       wxString::Format(_T("%.4f"), m_Sight.m_DipShortDistance));
   m_cbArtificialHorizon->SetValue(m_Sight.m_ArtificialHorizon);
+  if (m_Sight.m_ArtificialHorizonType < Sight::REFLECTIVE_LIQUID_HORIZON ||
+      m_Sight.m_ArtificialHorizonType > Sight::BUBBLE_HORIZON)
+    m_Sight.m_ArtificialHorizonType = Sight::REFLECTIVE_LIQUID_HORIZON;
+  m_cArtificialHorizonType->SetSelection(m_Sight.m_ArtificialHorizonType);
+  m_cArtificialHorizonType->Enable(m_Sight.m_ArtificialHorizon);
   m_cbDipShort->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
     MarkDirty();
     if (m_cbDipShort->GetValue()) m_cbArtificialHorizon->SetValue(false);
+    m_cArtificialHorizonType->Enable(m_cbArtificialHorizon->GetValue());
     Recompute();
   });
   m_tDipShortDistance->Bind(wxEVT_TEXT,
@@ -171,6 +177,11 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_cbArtificialHorizon->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
     MarkDirty();
     if (m_cbArtificialHorizon->GetValue()) m_cbDipShort->SetValue(false);
+    m_cArtificialHorizonType->Enable(m_cbArtificialHorizon->GetValue());
+    Recompute();
+  });
+  m_cArtificialHorizonType->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
+    MarkDirty();
     Recompute();
   });
 
@@ -847,6 +858,8 @@ void SightDialog::OnSetDefaults(wxCommandEvent& event) {
   pConf->Write(_T("DefaultDIPShortDistance"), value);
   pConf->Write(_T("DefaultArtificialHorizon"),
                m_cbArtificialHorizon->GetValue());
+  pConf->Write(_T("DefaultArtificialHorizonType"),
+               m_cArtificialHorizonType->GetSelection());
 #ifdef __OCPN__ANDROID__
   // POBsoft (1985-2026): persist this explicit action before Android can stop.
   pConf->Flush();
@@ -1022,6 +1035,7 @@ void SightDialog::Recompute() {
   m_cbMagneticAzimuth->Enable(selectedType == Sight::AZIMUTH);
   m_cLimb->Enable(selectedType != Sight::AZIMUTH);
   m_cbDipShort->Enable(!m_cbArtificialHorizon->GetValue());
+  m_tEyeHeight->Enable(!m_cbArtificialHorizon->GetValue());
   m_tDipShortDistance->Enable(m_cbDipShort->GetValue() &&
                               !m_cbArtificialHorizon->GetValue());
 
@@ -1143,6 +1157,10 @@ void SightDialog::Recompute() {
   m_Sight.m_DipShort = m_cbDipShort->GetValue();
   m_tDipShortDistance->GetValue().ToDouble(&m_Sight.m_DipShortDistance);
   m_Sight.m_ArtificialHorizon = m_cbArtificialHorizon->GetValue();
+  m_Sight.m_ArtificialHorizonType =
+      m_cArtificialHorizonType->GetSelection() == Sight::BUBBLE_HORIZON
+          ? Sight::BUBBLE_HORIZON
+          : Sight::REFLECTIVE_LIQUID_HORIZON;
   m_Sight.m_Remarks = m_remarks->GetValue();
 
   wxColour fc = m_ColourPicker->GetColour();

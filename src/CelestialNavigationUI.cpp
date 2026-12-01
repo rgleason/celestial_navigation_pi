@@ -509,6 +509,21 @@ SightDialogBase::SightDialogBase( wxWindow* parent, wxWindowID id, const wxStrin
 	m_cbArtificialHorizon = new wxCheckBox( m_panel8, wxID_ANY, _("Artificial Horizon"), wxDefaultPosition, wxDefaultSize, 0 );
 	fgSizer13->Add( m_cbArtificialHorizon, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5 );
 
+        m_staticText41 = new wxStaticText(m_panel8, wxID_ANY, _("Type"),
+                                          wxDefaultPosition, wxDefaultSize, 0);
+        m_staticText41->Wrap(-1);
+        fgSizer13->Add(m_staticText41, 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
+
+        wxString m_cArtificialHorizonTypeChoices[] = {
+            _("Reflective liquid horizon (yields twice the elevation angle)"),
+            _("Bubble horizon (yields elevation angle directly)")};
+        int m_cArtificialHorizonTypeNChoices =
+            sizeof(m_cArtificialHorizonTypeChoices) / sizeof(wxString);
+        m_cArtificialHorizonType =
+            new wxChoice(m_panel8, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                         m_cArtificialHorizonTypeNChoices,
+                         m_cArtificialHorizonTypeChoices, 0);
+        fgSizer13->Add(m_cArtificialHorizonType, 0, wxALL, 5);
 
 	fgSizer21->Add( fgSizer13, 1, wxEXPAND, 5 );
 
