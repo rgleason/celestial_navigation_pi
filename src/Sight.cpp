@@ -936,17 +936,18 @@ ApparentAltitude = %.4f%c = %s\n"),
   if (m_ArtificialHorizon) {
     if (m_ArtificialHorizonType ==
         ArtificialHorizonType::REFLECTIVE_LIQUID_HORIZON) {
-      m_CalcStr += wxString::Format(_("\nArtificial horizon (mirror)\n\
+      m_CalcStr += wxString::Format(
+          _("\nReflective artificial horizon (division by factor of 2 required)\n\
 ApparentAltitude = ApparentAltitude / 2\n\
 ApparentAltitude = %.4f%c / 2 = %.4f%c\n"),
-                                    ApparentAltitude, 0x00B0,
-                                    ApparentAltitude / 2, 0x00B0);
+          ApparentAltitude, 0x00B0, ApparentAltitude / 2, 0x00B0);
       ApparentAltitude /= 2;
     } else if (m_ArtificialHorizonType ==
                ArtificialHorizonType::BUBBLE_HORIZON) {
-      m_CalcStr += wxString::Format(_("\nArtificial horizon (no mirror)\n\
+      m_CalcStr += wxString::Format(
+          _("\nBubble artificial horizon (no division by factor of 2)\n\
 ApparentAltitude = %.4f%c \n"),
-                                    ApparentAltitude, 0x00B0);
+          ApparentAltitude, 0x00B0);
     }
   }
   /* Backsight ? */
