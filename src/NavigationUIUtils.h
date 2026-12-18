@@ -131,6 +131,7 @@ struct CelestialNavigationDefaults {
   bool dipShort = false;
   double dipShortDistance = 0.0;
   bool artificialHorizon = false;
+  int artificialHorizonType = 0;
 };
 
 inline CelestialNavigationDefaults LoadCelestialNavigationDefaults() {
@@ -146,6 +147,10 @@ inline CelestialNavigationDefaults LoadCelestialNavigationDefaults() {
   config->Read(_T("DefaultDIPShortDistance"), &defaults.dipShortDistance, 0.0);
   config->Read(_T("DefaultArtificialHorizon"), &defaults.artificialHorizon,
                false);
+  config->Read(_T("DefaultArtificialHorizonType"),
+               &defaults.artificialHorizonType, 0);
+  if (defaults.artificialHorizonType < 0 || defaults.artificialHorizonType > 1)
+    defaults.artificialHorizonType = 0;
   return defaults;
 }
 

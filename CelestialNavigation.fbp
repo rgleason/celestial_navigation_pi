@@ -5301,6 +5301,30 @@
                           <property name="window_style"></property>
                         </object>
                       </object>
+                      <object class="sizeritem" expanded="false">
+                        <property name="border">5</property>
+                        <property name="flag">wxALIGN_CENTER_VERTICAL|wxALL</property>
+                        <property name="proportion">0</property>
+                        <object class="wxStaticText" expanded="false">
+                          <property name="id">wxID_ANY</property>
+                          <property name="label">Type</property>
+                          <property name="name">m_staticText41</property>
+                          <property name="permission">protected</property>
+                          <property name="wrap">-1</property>
+                        </object>
+                      </object>
+                      <object class="sizeritem" expanded="false">
+                        <property name="border">5</property>
+                        <property name="flag">wxALL</property>
+                        <property name="proportion">0</property>
+                        <object class="wxChoice" expanded="false">
+                          <property name="choices">&quot;reflective liquid horizon&quot; &quot;bubble horizon&quot;</property>
+                          <property name="id">wxID_ANY</property>
+                          <property name="name">m_cArtificialHorizonType</property>
+                          <property name="permission">protected</property>
+                          <property name="selection">0</property>
+                        </object>
+                      </object>
                     </object>
                   </object>
                   <object class="sizeritem" expanded="false">

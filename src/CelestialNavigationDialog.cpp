@@ -937,6 +937,11 @@ bool CelestialNavigationDialog::ReadSightsXml(
         s.m_DipShort = AttributeBool(e, "DipShort", 0);
         s.m_DipShortDistance = AttributeDouble(e, "DipShortDistance", 0);
         s.m_ArtificialHorizon = AttributeBool(e, "ArtificialHorizon", 0);
+        s.m_ArtificialHorizonType = AttributeInt(
+            e, "ArtificialHorizonType", Sight::REFLECTIVE_LIQUID_HORIZON);
+        if (s.m_ArtificialHorizonType != Sight::REFLECTIVE_LIQUID_HORIZON &&
+            s.m_ArtificialHorizonType != Sight::BUBBLE_HORIZON)
+          s.m_ArtificialHorizonType = Sight::REFLECTIVE_LIQUID_HORIZON;
 
         s.m_ShiftNm = AttributeDouble(e, "ShiftNm", 0);
         s.m_ShiftBearing = AttributeDouble(e, "ShiftBearing", 0);
@@ -1124,6 +1129,7 @@ bool CelestialNavigationDialog::SaveXML() {
     c->SetAttribute("DipShort", s.m_DipShort);
     SetFloatAttribute(c, "DipShortDistance", s, s.m_DipShortDistance);
     c->SetAttribute("ArtificialHorizon", s.m_ArtificialHorizon);
+    c->SetAttribute("ArtificialHorizonType", s.m_ArtificialHorizonType);
 
     SetFloatAttribute(c, "ShiftNm", s, s.m_ShiftNm);
     SetFloatAttribute(c, "ShiftBearing", s, s.m_ShiftBearing);
