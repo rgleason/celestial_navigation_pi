@@ -74,14 +74,14 @@ set(LONG_DESCRIPTION
 )
 set(VERSION_MAJOR "2")
 set(VERSION_MINOR "9")
-set(VERSION_PATCH "13")
+set(VERSION_PATCH "14")
 set(VERSION_TWEAK "0")
 set(VERSION_DATE  "18/12/2026" )# DD/MM/YYYY format
 set(OCPN_MIN_VERSION "improve")
 
 set(OCPN_API_VERSION_MAJOR "1")
 set(OCPN_API_VERSION_MINOR "18")
-set(TP_COMMENT "  * Release using CI")
+set(TP_COMMENT "  * Restore Windows x64 and Debian ARM builds")
 
 set(PARENT "opencpn")
 
