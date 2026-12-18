@@ -64,7 +64,8 @@ def installed_host(host, identity, package, receipt, out):
                 if log.exists():
                     shutil.copy2(log, out / ('host-' + str(cycle) + '.log'))
         text = log.read_text(errors='replace')
-        if not re.search(r'PluginLoader: (?:Loading|Initializing) PlugIn:.*' +
+        # DeactivatePlugIn logs this only for initialized instances. Loading alone is insufficient.
+        if not re.search(r'PluginLoader: Deactivating PlugIn:.*' +
                          re.escape(identity) + r'\.dll', text):
             raise RuntimeError('The installed plugin was not initialized')
         receipt['normal_shutdown'].append(dict(cycle=cycle, exit_code=code, plugin_initialized=True))

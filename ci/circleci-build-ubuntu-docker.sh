@@ -20,13 +20,35 @@ echo "DOCKER_OPTS=\"-H tcp://127.0.0.1:2375 -H $DOCKER_SOCK -s devicemapper\"" |
 sudo service docker restart
 sleep 5;
 
-if [ "$BUILD_ENV" = "raspbian" ]; then
+runner=$(uname -m)
+echo "Runner: $runner, Docker: $(docker info --format '{{.Architecture}}'), image: $DOCKER_IMAGE"
+platform=()
+if [ "$BUILD_ENV" = debian ]; then
+    case "$OCPN_TARGET" in
+        *-arm64) arch=arm64; platform=(--platform linux/arm64) ;;
+        *-armhf) arch=armhf; platform=(--platform linux/arm/v7) ;;
+        *)       arch=amd64; platform=(--platform linux/amd64) ;;
+    esac
+    case "$runner:$arch" in
+        aarch64:arm64|aarch64:armhf|x86_64:amd64) ;;
+        *) echo "Unexpected runner $runner for $arch" >&2; exit 1 ;;
+    esac
+    docker pull "${platform[@]}" "$DOCKER_IMAGE"
+    probe() { docker run --rm "${platform[@]}" "$DOCKER_IMAGE" dpkg --print-architecture; }
+    # Some ARM64 CPUs lack AArch32 support. Register only the required
+    # interpreter, using an image with a native arm64 manifest, then re-test.
+    if [ "$arch" = armhf ] && ! probe; then
+        docker run --privileged --rm --platform linux/arm64 \
+            tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm
+    fi
+    actual=$(probe)
+    echo "Debian container: $actual (expected $arch)"
+    test "$actual" = "$arch"
+elif [ "$BUILD_ENV" = raspbian ]; then
     docker run --rm --privileged multiarch/qemu-user-static:register --reset
-else
-    docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 fi
 
-docker run --privileged -d -ti -e "container=docker"  \
+DOCKER_CONTAINER_ID=$(docker run "${platform[@]}" --privileged -d -ti -e "container=docker"  \
     -e "CIRCLECI=$CIRCLECI" \
     -e "CIRCLE_BRANCH=$CIRCLE_BRANCH" \
     -e "CIRCLE_TAG=$CIRCLE_TAG" \
@@ -39,9 +61,7 @@ docker run --privileged -d -ti -e "container=docker"  \
     -e "BUILD_ENV=$BUILD_ENV" \
     -e "TZ=$TZ" \
     -e "DEBIAN_FRONTEND=$DEBIAN_FRONTEND" \
-    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top $DOCKER_IMAGE /bin/bash
-
-DOCKER_CONTAINER_ID=$(docker ps | grep $DOCKER_IMAGE | awk '{print $1}')
+    -v $(pwd):/ci-source:rw -v ~/source_top:/source_top "$DOCKER_IMAGE" /bin/bash)
 
 echo "Target build: $OCPN_TARGET"
 # Construct and run build script
@@ -202,11 +222,11 @@ fi
 
 if type nproc &> /dev/null
 then
-    BUILD_FLAGS="-j"$(nproc)
+    BUILD_FLAGS=${BUILD_FLAGS:--j$(nproc)}
 fi
 
 build_status=0
-docker exec -ti \
+docker exec \
     $DOCKER_CONTAINER_ID /bin/bash -xec "bash -xe ci-source/build.sh; rm -rf ci-source/build; mkdir ci-source/build; cd ci-source/build; cmake $TEST_CMAKE_ARGS ..; make $BUILD_FLAGS; make package; $TEST_COMMANDS chmod -R a+rw ../build;" || build_status=$?
 
 echo "Stopping"
