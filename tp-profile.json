@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "armhf": true,
+  "android": false,
+  "keep": [
+    "cmake/PluginConfigure.cmake",
+    "cmake/PluginLocalization.cmake",
+    "cmake/in-files/org.opencpn.OpenCPN.Plugin.yaml.in",
+    "ci/circleci-build-android-arm64.sh",
+    "ci/circleci-build-android-armhf.sh",
+    "ci/circleci-build-debian.sh",
+    "cmake/PluginInstall.cmake"
+  ],
+  "require": [
+    "ci/circleci-build-windows64.bat",
+    "ci/circleci-build-windows64.py",
+    "ci/windows64-sdk.json",
+    "ci/windows64_pe.py",
+    "ci/windows_host_sdk.py",
+    "ci/plugin_version.py",
+    "ci/test-windows-x64-host.py",
+    "ci/check-msvc-mutex-imports.ps1",
+    "ci/build-android.sh",
+    "ci/verify-android-pages.py",
+    "ci/ensure-android-cmake.sh",
+    "ci/package-android-import.py",
+    "ci/android-qt-headers/SHA256SUMS",
+    "ci/apt-ci-settings.sh",
+    "ci/fetch-eclipse-data.sh",
+    "ci/retain-build-artifacts.py",
+    "ci/bundled_guides.py",
+    "test/publication_metadata_test.py",
+    "test/windows64_metadata_test.py",
+    "eclipse/CMakeLists.txt",
+    "compact/CMakeLists.txt",
+    "src/plugin_dc/CMakeLists.txt"
+  ]
+}

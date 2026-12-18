@@ -1,0 +1,184 @@
+--- a/.circleci/config.yml
++++ b/.circleci/config.yml
+@@ -71,5 +71,8 @@
+     # Alpha: any branch except master, devel, tmp.
+     build_all:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-macos-universal:
+@@ -119,5 +122,8 @@
+     # Prod: push to master. One approval, then Cloudsmith prod and the catalogue PR.
+     release:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - publication-contracts:
+@@ -193,5 +199,8 @@
+     # Beta: tag push. Approval, then Cloudsmith beta.
+     tagged:
+-        unless: << pipeline.parameters.only >>
++        unless:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-macos-universal:
+@@ -237,5 +246,8 @@
+     # on any branch; nothing is staged, uploaded or released.
+     selected:
+-        when: << pipeline.parameters.only >>
++        when:
++            or:
++              - << pipeline.parameters.only >>
++              - equal: [tp-review, << pipeline.git.branch >>]
+         jobs:
+           - build-macos-universal
+@@ -258,4 +270,16 @@
+               matrix: {parameters: {release: [bookworm, trixie]}}
+           - build-ubuntu-x86_64-jammy
++
++    android_validation:
++        when:
++            or:
++              - equal: [tp-review, << pipeline.git.branch >>]
++              - equal: [android-test, << pipeline.parameters.only >>]
++        jobs:
++          - publication-contracts
++          - verify-mobile:
++              matrix:
++                parameters:
++                    abi: [arm64, armhf]
+ 
+ orbs:
+@@ -293,4 +317,12 @@
+                 default: true
+         steps:
++            - run:
++                name: Verify bundled guides and retain package hashes
++                command: |
++                  if [ "$OS" = Windows_NT ]; then python ci/retain-build-artifacts.py
++                  else python3 ci/retain-build-artifacts.py
++                  fi
++            - store_artifacts:
++                path: retained-artifacts
+             - when:
+                 condition:
+@@ -388,4 +420,19 @@
+ 
+ jobs:
++    verify-mobile:
++        parameters:
++            abi: {type: string}
++        docker:
++        - image: cimg/android:2023.12-ndk
++        resource_class: large
++        steps:
++        - checkout
++        - run:
++            name: Check Android package and page alignment without publication
++            command: bash ci/circleci-build-android-<< parameters.abi >>.sh
++            no_output_timeout: 30m
++        - store_artifacts:
++            path: artifacts/android-<< parameters.abi >>
++            destination: validation
+ ## ---------------------
+ ## Publication (ci/PUBLISHING.md)
+@@ -418,5 +465,11 @@
+             - run:
+                 name: Upload to Cloudsmith, all or nothing
+-                command: python3 ci/publish_upload.py ~/ws/staged
++                command: |
++                  if [ -n "$CIRCLE_PULL_REQUEST$CIRCLE_PULL_REQUESTS" ] || [ "$CIRCLE_BRANCH" = tp-review ] || [[ "$CIRCLE_BRANCH" = pull/* ]]; then
++                    echo "Review build. Checking uploads locally."
++                    python3 ci/publish_upload.py ~/ws/staged --dry-run
++                  else
++                    python3 ci/publish_upload.py ~/ws/staged
++                  fi
+         - unless:
+             condition: << pipeline.parameters.run_workflow_deploy >>
+@@ -440,8 +493,10 @@
+             name: Verify the release graph and the publication guards
+             command: |
+-              sudo apt-get update && sudo apt-get install -y libxml2-utils
++              sudo apt-get update && sudo apt-get install -y libxml2-utils cmake
+               python3 -m pip install --user PyYAML==6.0.2
+               python3 ci/check-publication-config.py
+               python3 -m unittest discover -s ci/tests -v
++              python3 test/windows64_metadata_test.py "$PWD"
++              python3 test/publication_metadata_test.py "$PWD"
+     publication-preflight:
+         docker:
+@@ -615,4 +670,8 @@
+             shell: cmd.exe
+             command: ci\circleci-build-msvc.bat
++        - run:
++            name: Check x86 runtime compatibility
++            shell: powershell.exe
++            command: ./ci/check-msvc-mutex-imports.ps1 -BuildDirectory build
+         - deploy-code
+     build-msvc-wx33-win64:
+@@ -632,7 +691,11 @@
+         - checkout
+         - run:
+-            privileged: False
++            name: Build against the pinned x64 SDK and exercise the installed host
+             shell: cmd.exe
+-            command: ci\circleci-build-msvc-64.bat
++            no_output_timeout: 30m
++            command: ci\circleci-build-windows64.bat
++        - store_artifacts:
++            path: artifacts/windows-x64
++            destination: qualification
+         - deploy-code
+     # Flatpak, one job per architecture; the workflows run it per SDK (matrix).
+--- a/cmake/PluginSetup.cmake
++++ b/cmake/PluginSetup.cmake
+@@ -116,4 +116,5 @@
+   endif ()
+ elseif (MSVC)
++  set(PKG_BUILD_TARGET "msvc")
+   set(PKG_TARGET "msvc")
+   message(STATUS "${CMLOC}WX_VER: $ENV{WX_VER}")
+@@ -361,4 +362,10 @@
+   string(TOLOWER ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
+ endif ()
++# Native Windows SDK. Keep the catalogue build target separate from compatibility.
++if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
++  set(PKG_TARGET "msvc-64")
++  set(PKG_TARGET_VERSION "10")
++  unset(PKG_TARGET_WX_VER)
++endif()
+ set(PKG_TARGET_NVR ${PKG_TARGET}-${PKG_TARGET_VERSION})
+ message(
+--- a/ci/circleci-build-ubuntu-docker.sh
++++ b/ci/circleci-build-ubuntu-docker.sh
+@@ -190,4 +190,15 @@
+ cat build.sh
+ 
++TEST_CMAKE_ARGS=""
++TEST_COMMANDS=""
++if [ "${RUN_DATA_TESTS:-false}" = "true" ]; then
++    cat >> build.sh << 'EOF'
++apt-get install -y --no-install-recommends curl libgtest-dev
++/ci-source/ci/fetch-eclipse-data.sh /ci-source/eclipse/data --all
++EOF
++    TEST_CMAKE_ARGS="-DOCPN_BUILD_TEST=ON -DCMAKE_BUILD_TYPE=Release"
++    TEST_COMMANDS="ctest --output-on-failure; cd ..; cmake -S eclipse -B build-eclipse-ci -DCMAKE_BUILD_TYPE=Release; cmake --build build-eclipse-ci --parallel 2; ECLIPSE_DE440_PATH=/ci-source/eclipse/data/de440s.bsp ECLIPSE_LUNAR_PCK_PATH=/ci-source/eclipse/data/moon_pa_de440_200625.bpc ECLIPSE_LOLA_PATH=/ci-source/eclipse/data/lola64-pa.bin ctest --test-dir build-eclipse-ci --output-on-failure; cd build;"
++fi
++
+ if type nproc &> /dev/null
+ then
+@@ -197,5 +208,5 @@
+ build_status=0
+ docker exec -ti \
+-    $DOCKER_CONTAINER_ID /bin/bash -xec "bash -xe ci-source/build.sh; rm -rf ci-source/build; mkdir ci-source/build; cd ci-source/build; cmake ..; make $BUILD_FLAGS; make package; chmod -R a+rw ../build;" || build_status=$?
++    $DOCKER_CONTAINER_ID /bin/bash -xec "bash -xe ci-source/build.sh; rm -rf ci-source/build; mkdir ci-source/build; cd ci-source/build; cmake $TEST_CMAKE_ARGS ..; make $BUILD_FLAGS; make package; $TEST_COMMANDS chmod -R a+rw ../build;" || build_status=$?
+ 
+ echo "Stopping"

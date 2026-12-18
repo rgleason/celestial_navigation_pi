@@ -22,12 +22,16 @@ def check_guides(archive_path, root, target=None):
         if android and any(m.isfile() and (Path(m.name).name in GUIDES[:2] + DESKTOP_REFERENCES or
                                            '/practical-guide/' in m.name) for m in members):
             raise ValueError('Desktop practical guide must not be bundled for Android')
+        # Read in archive order so gzip never rewinds for each illustration.
+        checks = []
         for filename in filenames:
             entries = [m for m in members
                        if m.isfile() and (m.name == filename or m.name.endswith('/' + filename))]
             if len(entries) != 1:
                 raise ValueError('Expected exactly one bundled ' + filename)
-            actual = archive.extractfile(entries[0]).read()
+            checks.append((entries[0].offset, filename, entries[0]))
+        for _, filename, entry in sorted(checks):
+            actual = archive.extractfile(entry).read()
             expected = (Path(root) / 'data' / filename).read_bytes()
             # Git for Windows can convert checked-out HTML to CRLF, but PDF
             # bytes must remain exact on every platform.

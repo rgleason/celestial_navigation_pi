@@ -81,6 +81,21 @@ message(
   STATUS
     "${CMLOC}OCPN_FLATPAK_CONFIG: ${OCPN_FLATPAK_CONFIG}, OCPN_FLATPAK_BUILD: ${OCPN_FLATPAK_BUILD}, UNIX: ${UNIX}"
 )
+
+#if (DEFINED ENV{WX_VER})
+#  message(STATUS "${CMLOC}WX_VER defined in circleci config: $ENV{WX_VER}")
+#else ()
+#  message(STATUS "${CMLOC}WX_VER not defined in circleci config")
+#  set(ENV{WX_VER} ${WX_VER})
+#endif ()
+#if (DEFINED ENV{WX_VER_PATCH})
+#  message(STATUS "${CMLOC}WX_VER_PATCH defined in circleci config: $ENV{WX_VER_PATCH}")
+#else()
+#  message(STATUS "${CMLOC}WX_VER_PATCH not defined in circleci config: $ENV{WX_VER_PATCH}")
+#  set(ENV{WX_VER_PATCH} ${WX_VER_PATCH})
+#endif ()
+#message(STATUS "${CMLOC}WX_VER: $ENV{WX_VER}, WX_VER_PATCH: $ENV{WX_VER_PATCH}")
+
 unset(PKG_TARGET_WX_VER)
 if (OCPN_FLATPAK_CONFIG OR OCPN_FLATPAK_BUILD)
   set(PKG_TARGET "flatpak")
@@ -143,6 +158,15 @@ elseif (UNIX)
   execute_process(
     COMMAND "lsb_release" "-rs" OUTPUT_VARIABLE PKG_TARGET_VERSION
   )
+  string(STRIP "${PKG_TARGET_VERSION}" PKG_TARGET_VERSION)
+  # Debian testing (e.g. forky) reports "n/a"; the "/" breaks package file names
+  if ("${PKG_TARGET_VERSION}" STREQUAL "n/a")
+    if ("$ENV{OCPN_TARGET}" MATCHES "^forky")
+      set(PKG_TARGET_VERSION 14)
+    else ()
+      set(PKG_TARGET_VERSION "testing")
+    endif ()
+  endif ()
   if ("$ENV{BUILD_ENV}" STREQUAL "debian" OR "$ENV{BUILD_ENV}" STREQUAL
                                              "DEBIAN"
   )
@@ -337,7 +361,7 @@ if (NOT "${PKG_TARGET_VERSION}" STREQUAL "")
   string(STRIP ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
   string(TOLOWER ${PKG_TARGET_VERSION} PKG_TARGET_VERSION)
 endif ()
-# POBsoft (1985-2026): keep native Windows x64 separate from x86 packages.
+# Native Windows SDK. Keep the catalogue build target separate from compatibility.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
   set(PKG_TARGET "msvc-64")
   set(PKG_TARGET_VERSION "10")
