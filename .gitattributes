@@ -4,3 +4,5 @@ compact/** -text -whitespace
 data/compact/** -text -whitespace
 src/LunarDistanceEngine.cpp -text
 src/LunarDistanceEngine.h -text
+tp-overrides.patch text eol=lf -whitespace
+tp-profile.json text eol=lf

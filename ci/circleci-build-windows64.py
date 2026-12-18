@@ -164,7 +164,8 @@ def main():
     xml.find('source').text = source_repository() + '/tree/' + revision
     xml.find('tarball-url').text = source_repository() + '/releases/download/v' + plugin_version + '-alpha1/' + archives[0].name
     raw_xml = ET.tostring(xml, encoding='utf-8', xml_declaration=True)
-    metadata[0].write_bytes(raw_xml)
+    # Keep the original TP template XML in build/ for staged URLs.
+    (ARTIFACTS / metadata[0].name).write_bytes(raw_xml)
     with tempfile.TemporaryDirectory() as temporary:
         extracted = Path(temporary)
         with tarfile.open(archives[0]) as archive:
@@ -188,7 +189,6 @@ def main():
         with tarfile.open(output, 'w:gz') as archive:
             for path in sorted(extracted.rglob('*')):
                 archive.add(path, arcname=path.relative_to(extracted), recursive=False)
-    shutil.copy2(metadata[0], ARTIFACTS / metadata[0].name)
     shutil.copy2(work / 'CMakeCache.txt', ARTIFACTS / 'CMakeCache.txt')
     shutil.copy2(ROOT / 'docs/v2/output/Celestial_Navigation_Manual_v2.docx', ARTIFACTS / 'Celestial_Navigation_Manual_v2.docx')
     for pdb in (work / 'Release').glob('celestial_navigation_pi.pdb'):

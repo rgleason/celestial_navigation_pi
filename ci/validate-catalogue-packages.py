@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Validate external and embedded metadata in a finished publication directory."""
+"""Validate external and embedded metadata in a finished publication directory.
+
+From weather_routing_pi's ci/validate-catalogue-packages.py; generic.
+"""
 import argparse
 from pathlib import Path, PurePosixPath
 import subprocess
@@ -12,9 +15,10 @@ SCHEMA = Path(__file__).with_name('catalogue') / 'ocpn-plugin.xsd'
 
 
 def validate_xml(data):
-    with tempfile.NamedTemporaryFile(suffix='.xml') as stream:
+    # delete_on_close=False: xmllint must be able to open the file on Windows too.
+    with tempfile.NamedTemporaryFile(suffix='.xml', delete_on_close=False) as stream:
         stream.write(data)
-        stream.flush()
+        stream.close()
         checked = subprocess.run(['xmllint', '--noout', '--schema', str(SCHEMA),
                                   stream.name], capture_output=True, text=True)
     if checked.returncode:

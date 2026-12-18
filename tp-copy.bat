@@ -5,6 +5,10 @@ REM Batch File Location:  ..src\[plugin_pi] - Execute from here
 REM Put this batch file in the Plugin Folder and execute it.
 REM
 @echo off
+for %%F in (tp-profile.json tp-overrides.patch) do if exist "%%F" (
+    echo Profiled plugin. Use the updated tp-setup.py --copy instead.
+    exit /b 1
+)
 echo  Start script to copy Template Folders
 pause   
 echo .

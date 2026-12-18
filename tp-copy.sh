@@ -6,6 +6,11 @@
 # Script Location:      ../src/[plugin_pi] - Execute from here
 # Put this script in the Plugin Folder and execute it.
 
+if [[ -e tp-profile.json || -e tp-overrides.patch ]]; then
+    echo "Profiled plugin. Use the updated tp-setup.py --copy instead." >&2
+    exit 1
+fi
+
 echo "Start script to copy Template Folders"
 read -p "Press [Enter] to continue..."
 echo "."
