@@ -110,11 +110,23 @@ celestial_navigation_pi::celestial_navigation_pi(void* ppimgr)
     wxLogDebug("Initiating image handlers.");
     wxInitAllImageHandlers();
   }
+#ifdef __OCPN__ANDROID__
+  // OpenCPN keeps the Plugins-list icon after it unloads a disabled plugin
+  // (a new import starts disabled). A bitmap made by this plugin's private
+  // static wx carries a vtable inside this library, so the list then crashes
+  // in wxGDIObject::IsOk(). Let the host's wx create the bitmap instead.
+  wxFileName svg(fn);
+  svg.SetExt("svg");
+  m_panelBitmap = GetBitmapFromSVGFile(svg.GetFullPath(), 32, 32);
+  if (!m_panelBitmap.IsOk())
+    wxLogWarning("Celestial Navigation Panel icon has NOT been loaded");
+#else
   wxImage panelIcon(path);
   if (panelIcon.IsOk())
     m_panelBitmap = wxBitmap(panelIcon);
   else
     wxLogWarning("Celestial Navigation Panel icon has NOT been loaded");
+#endif
   // End of from Shipdriver
 }
 
