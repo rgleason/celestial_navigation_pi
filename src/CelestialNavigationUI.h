@@ -162,6 +162,7 @@ class SightDialogBase : public wxDialog
 		wxTextCtrl* m_tDipShortDistance;
 		wxStaticText* m_staticText40;
 		wxCheckBox* m_cbArtificialHorizon;
+		wxCheckBox* m_cbBubbleHorizon;
 		wxButton* m_bSetDefaults;
 		wxPanel* m_panel81;
 		wxTextCtrl* m_tCalculations;

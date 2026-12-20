@@ -158,6 +158,8 @@ Sight::Sight(Type type, wxString body, BodyLimb bodylimb, wxDateTime datetime,
   pConf->Read(_T("DefaultDIPShort"), &m_DipShort, 0);
   pConf->Read(_T("DefaultDIPShortDistance"), &m_DipShortDistance, 0);
   pConf->Read(_T("DefaultArtificialHorizon"), &m_ArtificialHorizon, 0);
+  if (type == ALTITUDE && !m_ArtificialHorizon && !m_DipShort)
+    pConf->Read(_T("DefaultBubbleHorizon"), &m_BubbleHorizon, false);
 
   const auto& defaultPalette = DefaultSightPaletteIndices();
   const auto& entry = SightPalette()[defaultPalette[s_lastsightcolor]];
@@ -876,7 +878,9 @@ void Sight::RecomputeAltitude() {
                        0x00B0, toSDMM_PlugIn(0, IndexCorrection, true));
 
   double EyeHeightCorrection = 0;
-  if (m_ArtificialHorizon) {
+  if (UsesBubbleHorizon()) {
+    m_CalcStr += _("Bubble Horizon: direct altitude, no dip or halving\n");
+  } else if (!UsesDip()) {
     m_CalcStr +=
         wxString::Format(_("Artificial horizon, no height correction\n"));
   } else {
@@ -926,13 +930,13 @@ ApparentAltitude = %.4f%c = %s\n"),
                        EyeHeightCorrection, 0x00B0, ApparentAltitude, 0x00B0,
                        toSDMM_PlugIn(0, ApparentAltitude, true));
 
-  if (m_ArtificialHorizon) {
+  if (HorizonFactor() == 2.0) {
     m_CalcStr += wxString::Format(_("\nArtificial horizon\n\
 ApparentAltitude = ApparentAltitude / 2\n\
 ApparentAltitude = %.4f%c / 2 = %.4f%c\n"),
                                   ApparentAltitude, 0x00B0,
                                   ApparentAltitude / 2, 0x00B0);
-    ApparentAltitude /= 2;
+    ApparentAltitude /= HorizonFactor();
   }
 
   /* Backsight ? */
@@ -2561,22 +2565,23 @@ void Sight::CalculateAtDR(double* hc, double* zn) {
 
 void Sight::EstimateHs(double hc, double* hs, double* error) {
   *hs = *error = NAN;
-  if (!std::isfinite(hc) || hc < 0 || hc > 90 || !std::isfinite(m_EyeHeight) ||
-      m_EyeHeight < 0 || !std::isfinite(m_IndexError) ||
+  if (!std::isfinite(hc) || hc < 0 || hc > 90 ||
+      (UsesDip() && (!std::isfinite(m_EyeHeight) || m_EyeHeight < 0)) ||
+      !std::isfinite(m_IndexError) ||
       !std::isfinite(m_Pressure) || m_Pressure < 0 ||
       !std::isfinite(m_Temperature) || m_Temperature <= -100 ||
-      (!m_ArtificialHorizon && m_DipShort &&
+      (UsesDip() && m_DipShort &&
        (!std::isfinite(m_DipShortDistance) || m_DipShortDistance <= 0)))
     return;
 
   double dip = 0;
-  if (!m_ArtificialHorizon) {
+  if (UsesDip()) {
     dip = m_DipShort
               ? r_to_d(atan(m_EyeHeight / (0.3048 * 6076 * m_DipShortDistance) +
                             m_DipShortDistance / 8268))
               : 1.758 * sqrt(m_EyeHeight) / 60.0;
   }
-  const double factor = m_ArtificialHorizon ? 2.0 : 1.0;
+  const double factor = HorizonFactor();
   // Invert the actual forward reduction, not a separately maintained formula.
   // A working copy keeps raw data, Ho, time and the calculation report intact.
   Sight trial = *this;

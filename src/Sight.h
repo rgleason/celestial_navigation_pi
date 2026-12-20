@@ -194,7 +194,14 @@ public:
   wxString m_EphemerisFallbackReason;
   bool m_DipShort;            // DIP Short ?
   double m_DipShortDistance;  // DIP Short distance
-  bool m_ArtificialHorizon;   // Artificial Horizon ?
+  bool m_ArtificialHorizon;  // Reflected double angle
+  bool m_BubbleHorizon = false;
+
+  bool UsesBubbleHorizon() const {
+    return m_Type == ALTITUDE && m_BubbleHorizon;
+  }
+  bool UsesDip() const { return !m_ArtificialHorizon && !UsesBubbleHorizon(); }
+  double HorizonFactor() const { return m_ArtificialHorizon ? 2.0 : 1.0; }
 
   double m_ShiftNm;              // direction to move points
   double m_ShiftBearing;         // direction to move points

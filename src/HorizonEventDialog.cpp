@@ -454,6 +454,7 @@ void HorizonEventDialog::RelayoutContent() {
 
 void HorizonEventDialog::ReadControls(Sight& sight) const {
   sight.m_Type = Sight::HORIZON;
+  sight.m_BubbleHorizon = false;
   sight.m_Body = _T("Sun");
   sight.m_BodyLimb = Sight::UPPER;
   sight.m_HorizonEvent =

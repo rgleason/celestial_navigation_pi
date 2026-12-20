@@ -158,19 +158,21 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_tDipShortDistance->SetValue(
       wxString::Format(_T("%.4f"), m_Sight.m_DipShortDistance));
   m_cbArtificialHorizon->SetValue(m_Sight.m_ArtificialHorizon);
-  m_cbDipShort->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+  m_cbBubbleHorizon->SetValue(m_Sight.UsesBubbleHorizon());
+  // The natural horizon is represented by clearing all three choices.
+  for (auto* choice : {m_cbDipShort, m_cbArtificialHorizon, m_cbBubbleHorizon}) {
+    choice->Bind(wxEVT_CHECKBOX, [this, choice](wxCommandEvent&) {
+      MarkDirty();
+      if (choice->GetValue()) {
+        m_cbDipShort->SetValue(choice == m_cbDipShort);
+        m_cbArtificialHorizon->SetValue(choice == m_cbArtificialHorizon);
+        m_cbBubbleHorizon->SetValue(choice == m_cbBubbleHorizon);
+      }
+      Recompute();
+    });
+  }
+  m_tDipShortDistance->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     MarkDirty();
-    if (m_cbDipShort->GetValue()) m_cbArtificialHorizon->SetValue(false);
-    Recompute();
-  });
-  m_tDipShortDistance->Bind(wxEVT_TEXT,
-                            [this](wxCommandEvent&) {
-                              MarkDirty();
-                              Recompute();
-                            });
-  m_cbArtificialHorizon->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
-    MarkDirty();
-    if (m_cbArtificialHorizon->GetValue()) m_cbDipShort->SetValue(false);
     Recompute();
   });
 
@@ -847,6 +849,8 @@ void SightDialog::OnSetDefaults(wxCommandEvent& event) {
   pConf->Write(_T("DefaultDIPShortDistance"), value);
   pConf->Write(_T("DefaultArtificialHorizon"),
                m_cbArtificialHorizon->GetValue());
+  pConf->Write(_T("DefaultBubbleHorizon"),
+               m_cType->GetSelection() == ALTITUDE && m_cbBubbleHorizon->GetValue());
 #ifdef __OCPN__ANDROID__
   // POBsoft (1985-2026): persist this explicit action before Android can stop.
   pConf->Flush();
@@ -1021,9 +1025,12 @@ void SightDialog::Recompute() {
 
   m_cbMagneticAzimuth->Enable(selectedType == Sight::AZIMUTH);
   m_cLimb->Enable(selectedType != Sight::AZIMUTH);
-  m_cbDipShort->Enable(!m_cbArtificialHorizon->GetValue());
-  m_tDipShortDistance->Enable(m_cbDipShort->GetValue() &&
-                              !m_cbArtificialHorizon->GetValue());
+  m_cbBubbleHorizon->Enable(selectedType == Sight::ALTITUDE);
+  if (selectedType != Sight::ALTITUDE) m_cbBubbleHorizon->SetValue(false);
+  const bool noDip = m_cbArtificialHorizon->GetValue() ||
+                     m_cbBubbleHorizon->GetValue();
+  m_tEyeHeight->Enable(!noDip);
+  m_tDipShortDistance->Enable(!noDip && m_cbDipShort->GetValue());
 
   m_fgSizerLunar->Show(selectedType == Sight::LUNAR);
 #ifdef __OCPN__ANDROID__
@@ -1143,6 +1150,7 @@ void SightDialog::Recompute() {
   m_Sight.m_DipShort = m_cbDipShort->GetValue();
   m_tDipShortDistance->GetValue().ToDouble(&m_Sight.m_DipShortDistance);
   m_Sight.m_ArtificialHorizon = m_cbArtificialHorizon->GetValue();
+  m_Sight.m_BubbleHorizon = m_cbBubbleHorizon->GetValue();
   m_Sight.m_Remarks = m_remarks->GetValue();
 
   wxColour fc = m_ColourPicker->GetColour();

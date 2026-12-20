@@ -508,6 +508,11 @@ SightDialogBase::SightDialogBase( wxWindow* parent, wxWindowID id, const wxStrin
 
 	m_cbArtificialHorizon = new wxCheckBox( m_panel8, wxID_ANY, _("Artificial Horizon"), wxDefaultPosition, wxDefaultSize, 0 );
 	fgSizer13->Add( m_cbArtificialHorizon, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5 );
+	fgSizer13->Add( 0, 0 );
+	fgSizer13->Add( 0, 0 );
+
+	m_cbBubbleHorizon = new wxCheckBox( m_panel8, wxID_ANY, _("Bubble Horizon"), wxDefaultPosition, wxDefaultSize, 0 );
+	fgSizer13->Add( m_cbBubbleHorizon, 0, wxALIGN_CENTER_VERTICAL|wxALL, 5 );
 
 
 	fgSizer21->Add( fgSizer13, 1, wxEXPAND, 5 );

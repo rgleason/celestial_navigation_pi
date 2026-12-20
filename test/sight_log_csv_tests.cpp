@@ -153,6 +153,9 @@ TEST(SightLogCsv, LunarReportsObservedDistanceMoonBearingAndSelectedUtc) {
   EXPECT_EQ(FormatNavigationAngle(42.25), rows[1][6]);
   EXPECT_EQ(rows[2][7], rows[1][7]);
   EXPECT_EQ("AH", rows[1][8]);
+  moon.m_ArtificialHorizon = moon.m_DipShort = false;
+  moon.m_BubbleHorizon = true;
+  EXPECT_EQ("Bubble Horizon", ReadCsv(SightLogCsv({moon}, 0))[1][8]);
   lunar.m_LunarTimeIsWatch = true;
   rows = ReadCsv(SightLogCsv({lunar}, 0));
   EXPECT_TRUE(rows[1][1].empty());

@@ -144,7 +144,8 @@ wxString SightLogCsv(const std::vector<Sight>& sights, int clockCorrection) {
          : sight.m_Type == Sight::HORIZON ? wxString("Sun")
                                           : sight.m_Body,
          Limb(sight), measurement, Bearing(sight, utc, validLat && validLon),
-         sight.m_ArtificialHorizon ? wxString("AH")
+         sight.UsesBubbleHorizon() ? wxString("Bubble Horizon")
+         : sight.m_ArtificialHorizon ? wxString("AH")
          : sight.m_DipShort        ? wxString("Dip short")
                                    : wxString("Natural"),
          Number(sight.m_EyeHeight), Number(sight.m_IndexError),

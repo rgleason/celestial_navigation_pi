@@ -144,11 +144,35 @@ TEST(NumericalAudit, PlanetaryParallaxUsesKilometres) {
   }
 }
 
+TEST(NumericalAudit, BubbleUsesDirectAltitudeAndSignedIndexError) {
+  // With refraction suppressed, a star gives an independent check of Ha.
+  Sight sight(Sight::ALTITUDE, "Sirius", Sight::CENTER,
+              Fields("2025-08-16T09:06:30"), 0, 40 + 2.0 / 60, 0.2);
+  sight.m_Pressure = 0;
+  sight.m_BubbleHorizon = true;
+  for (double ie : {-2., 0., 2.}) {
+    sight.m_IndexError = ie;
+    for (double height : {0., 3., 50.}) {
+      sight.m_EyeHeight = height;
+      sight.Recompute(0);
+      EXPECT_NEAR(40 + (2 - ie) / 60, sight.m_ObservedAltitude, 1e-10);
+      EXPECT_TRUE(sight.m_CalcStr.Contains("Bubble Horizon"));
+      double hs, error;
+      sight.EstimateHs(60, &hs, &error);
+      EXPECT_NEAR(60 + ie / 60, hs, 1e-8);
+    }
+  }
+  sight.m_BubbleHorizon = false;
+  sight.m_ArtificialHorizon = true;
+  sight.Recompute(0);
+  EXPECT_NEAR(20, sight.m_ObservedAltitude, 1e-10);
+}
+
 TEST(NumericalAudit, EstimatedHsReallyRoundTripsThroughReduction) {
   for (const char* body : {"Sun", "Moon", "Venus", "Sirius"})
     for (auto limb : {Sight::LOWER, Sight::CENTER, Sight::UPPER})
-      for (int horizon = 0; horizon < 3; ++horizon)
-        for (double altitude : {1., 5., 30., 70., 85.}) {
+      for (int horizon = 0; horizon < 4; ++horizon)
+        for (double altitude : {1., 5., 30., 60., 70., 85.}) {
           Sight sight(Sight::ALTITUDE, body, limb,
                       Fields("2025-08-16T09:06:30"), 0, 20, 0.2);
           sight.m_EyeHeight = 3;
@@ -157,6 +181,7 @@ TEST(NumericalAudit, EstimatedHsReallyRoundTripsThroughReduction) {
           sight.m_Temperature = 10;
           sight.m_ArtificialHorizon = horizon == 1;
           sight.m_DipShort = horizon == 2;
+          sight.m_BubbleHorizon = horizon == 3;
           sight.m_DipShortDistance = 1;
           sight.Recompute(23.5);
           const double originalMeasurement = sight.m_Measurement;
