@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <wx/app.h>
+#include <wx/checkbox.h>
+#include <wx/choice.h>
 #include <wx/ffile.h>
 #include <wx/filename.h>
 #include <wx/frame.h>
@@ -22,6 +24,25 @@
 #endif
 
 namespace {
+class HorizonEditor : public SightDialog {
+ public:
+  using SightDialog::SightDialog;
+  using SightDialogBase::m_cbArtificialHorizon;
+  using SightDialogBase::m_cbBubbleHorizon;
+  using SightDialogBase::m_cbDipShort;
+  using SightDialogBase::m_cType;
+  using SightDialogBase::m_tDipShortDistance;
+  using SightDialogBase::m_tEyeHeight;
+
+  void Toggle(wxCheckBox* box) {
+    ASSERT_TRUE(box->IsEnabled());
+    box->SetValue(!box->GetValue());
+    wxCommandEvent event(wxEVT_CHECKBOX, box->GetId());
+    event.SetEventObject(box);
+    box->ProcessWindowEvent(event);
+  }
+};
+
 wxString ReadFile(const wxString& path) {
   wxFFile file(path, "rb");
   wxString contents;
@@ -133,7 +154,7 @@ TEST(SightLogUi, RemarksAndManagerRoundTripOldAndNewXml) {
 
     Sight ordinary = main.m_Sights[0];
     wxDateTime markedUtc;
-    SightDialog sightEditor(&main, ordinary, 0, markedUtc,
+    HorizonEditor sightEditor(&main, ordinary, 0, markedUtc,
                             SightDialog::Mode::Edit);
     sightEditor.Recompute();
     EXPECT_EQ("red", ordinary.m_ColourName);
@@ -145,6 +166,40 @@ TEST(SightLogUi, RemarksAndManagerRoundTripOldAndNewXml) {
     for (size_t page = 0; page < book->GetPageCount(); ++page)
       if (book->GetPageText(page) == "Parameters")
         book->SetSelection(page);
+    const auto height = sightEditor.m_tEyeHeight->GetValue();
+    sightEditor.Toggle(sightEditor.m_cbDipShort);
+    EXPECT_TRUE(sightEditor.m_tDipShortDistance->IsEnabled());
+    sightEditor.Toggle(sightEditor.m_cbArtificialHorizon);
+    EXPECT_TRUE(ordinary.m_ArtificialHorizon);
+    EXPECT_FALSE(ordinary.m_DipShort);
+    EXPECT_FALSE(sightEditor.m_tEyeHeight->IsEnabled());
+    sightEditor.Toggle(sightEditor.m_cbBubbleHorizon);
+    EXPECT_FALSE(ordinary.m_ArtificialHorizon);
+    EXPECT_TRUE(ordinary.UsesBubbleHorizon());
+    EXPECT_FALSE(sightEditor.m_tEyeHeight->IsEnabled());
+    EXPECT_FALSE(sightEditor.m_tDipShortDistance->IsEnabled());
+    wxCommandEvent defaults;
+    sightEditor.OnSetDefaults(defaults);
+    EXPECT_TRUE(Sight().UsesBubbleHorizon());
+    EXPECT_TRUE(Sight().m_Remarks.empty());
+    main.m_Sights[0] = ordinary;
+    main.UpdateSights();
+    EXPECT_TRUE(ReadFile(active).Contains("BubbleHorizon=\"1\""));
+    {
+      CelestialNavigationDialog reopened(&host, &plugin);
+      ASSERT_EQ(1u, reopened.m_Sights.size());
+      EXPECT_TRUE(reopened.m_Sights[0].UsesBubbleHorizon());
+      EXPECT_EQ(remark, reopened.m_Sights[0].m_Remarks);
+    }
+    // An old file must override a new default, even without the attribute.
+    WriteFile(active, OldFile("Sun"));
+    {
+      CelestialNavigationDialog legacy(&host, &plugin);
+      ASSERT_EQ(1u, legacy.m_Sights.size());
+      EXPECT_FALSE(legacy.m_Sights[0].UsesBubbleHorizon());
+      EXPECT_TRUE(legacy.m_Sights[0].UsesDip());
+    }
+    main.UpdateSights();
     sightEditor.Show();
     wxTheApp->Yield(true);
     auto* remarks = dynamic_cast<wxTextCtrl*>(wxWindow::FindWindowByName("SightRemarks", &sightEditor));
@@ -166,6 +221,20 @@ TEST(SightLogUi, RemarksAndManagerRoundTripOldAndNewXml) {
     cairo_surface_destroy(editorSurface);
 #endif
     sightEditor.Hide();
+    sightEditor.Toggle(sightEditor.m_cbBubbleHorizon);
+    EXPECT_TRUE(ordinary.UsesDip());
+    EXPECT_TRUE(sightEditor.m_tEyeHeight->IsEnabled());
+    EXPECT_EQ(height, sightEditor.m_tEyeHeight->GetValue());
+    sightEditor.OnSetDefaults(defaults);
+    for (auto type : {Sight::AZIMUTH, Sight::LUNAR}) {
+      Sight copy = ordinary;
+      HorizonEditor editor(&main, copy, 0);
+      editor.Toggle(editor.m_cbBubbleHorizon);
+      editor.m_cType->SetSelection(type);
+      editor.Recompute();
+      EXPECT_FALSE(copy.m_BubbleHorizon);
+      EXPECT_FALSE(editor.m_cbBubbleHorizon->IsEnabled());
+    }
 
     Sight eventSight = ordinary;
     eventSight.m_Type = Sight::HORIZON;
