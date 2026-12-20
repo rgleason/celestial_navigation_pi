@@ -49,9 +49,10 @@
 #include "SightPalette.h"
 #include "LunarCandidateSelection.h"
 #include "UtcDateTime.h"
-#ifdef __OCPN__ANDROID__
 #include <sstream>
 #include <iomanip>
+#include <locale>
+#ifdef __OCPN__ANDROID__
 #include <mutex>
 #include <stdexcept>
 #endif
@@ -650,19 +651,24 @@ void Sight::Render(piDC* dc, PlugIn_ViewPort& VP, double pix_per_mm,
   }
 }
 
-#ifdef __OCPN__ANDROID__
-std::string Sight::AndroidLunarInputs(double clockOffset) const {
+std::string Sight::LunarInputKey(double clockOffset) const {
   std::ostringstream input;
+  input.imbue(std::locale::classic());
   input << std::setprecision(17) << m_DateTime.GetValue().GetValue() << '|' << m_Body.ToStdString();
   for (double value : {clockOffset, m_TimeCertainty, m_Measurement, m_MeasurementCertainty,
       m_LunarMoonAltitude, m_LunarBodyAltitude, m_LunarMoonAltitudeUncertainty,
-      m_LunarBodyAltitudeUncertainty, m_LunarMoonTimeOffsetSeconds, m_LunarBodyTimeOffsetSeconds,
+      m_LunarBodyAltitudeUncertainty, double(m_LunarMoonTimeOffsetSeconds),
+      double(m_LunarBodyTimeOffsetSeconds),
       m_LunarCourseTrue, m_LunarSpeedKnots, m_EyeHeight, m_Temperature, m_Pressure,
       m_IndexError, m_DipShortDistance, m_DRLat, m_DRLon}) input << '|' << value;
   for (int value : {int(m_BodyLimb), int(m_LunarMoonLimb), int(m_LunarBodyLimb),
       int(m_LunarBodyDistanceLimb), int(m_LunarSeparateTimes), int(m_LunarTimeIsWatch),
       int(m_LunarMovingObserver), int(m_DipShort), int(m_ArtificialHorizon)}) input << '|' << value;
-  input << '|' << eclipse::GetDut1Update().get();
+  input << '|' << m_AllowDe440 << '|' << m_AllowCompact
+        << '|' << celestial_navigation::CompactEphemerisEnabled()
+        << '|' << eclipse::GetDut1Update().get();
+  // A host without a private data directory has no local kernel files.
+  if (!GetpPrivateApplicationDataLocation()) return input.str();
   for (const char* filename : {"de440s.bsp", "moon_pa_de440_200625.bpc"}) {
     wxFileName file(celestial_navigation_pi::StandardPath() + "eclipse/" + filename);
     if (file.FileExists()) {
@@ -672,30 +678,43 @@ std::string Sight::AndroidLunarInputs(double clockOffset) const {
   }
   return input.str();
 }
+
+void Sight::InvalidateLunarResult(double clockOffset) {
+  m_CorrectedDateTime = UtcDateTime::AddSeconds(m_DateTime, clockOffset);
+  m_bCalculated = false;
+  m_LunarSolutionValid = false;
+  m_LunarCandidates.clear();
+  m_LunarCalculation.reset();
+  m_LunarSelectedCandidate = m_LunarSelectedPosition = -1;
+  m_LunarPositionResult = lunar_distance::PositionResult();
+  m_LunarEphemeris = {};
+  m_LDC = NAN;
+#ifdef __OCPN__ANDROID__
+  m_androidLunarEphemerisOwner = nullptr;
+  m_androidLunarInputs.clear();
+#else
+  m_TimeCorrection = 0;
+  m_LunarUsesCompact = m_LunarUsesDe440 = m_LunarDut1Fallback = false;
+  m_LunarSolveOptions = {};
+  m_EphemerisFallbackReason.clear();
+  m_CalcStr.clear();
+  m_LunarSolutionError.clear();
 #endif
+}
 
 void Sight::Recompute(double clock_offset) {
 #ifdef __OCPN__ANDROID__
   if (m_Type == LUNAR && !m_androidLunarSearch) {
-    const auto inputs = AndroidLunarInputs(clock_offset);
+    const auto inputs = LunarInputKey(clock_offset);
     if (!m_androidLunarInputs.empty() && m_androidLunarInputs == inputs) return;
     // POBsoft (1985-2026): a new reading cannot retain the old search's
     // derived correction. First-load legacy corrections remain untouched.
     if (!m_androidLunarRetainedInputs.empty() && m_androidLunarRetainedInputs != inputs)
       m_TimeCorrection = 0;
     m_androidLunarRetainedInputs = inputs;
-    m_CorrectedDateTime = UtcDateTime::AddSeconds(m_DateTime, clock_offset);
-    m_LunarSolutionValid = false;
-    m_LunarCandidates.clear();
-    m_LunarCalculation.reset();
-    m_LunarSelectedCandidate = m_LunarSelectedPosition = -1;
-    m_LunarPositionResult = lunar_distance::PositionResult();
-    m_LunarEphemeris = {};
-    m_androidLunarEphemerisOwner = nullptr;
+    InvalidateLunarResult(clock_offset);
     m_LunarSolutionError = _("Calculate lunar UTC for these inputs.");
-    m_LDC = NAN;
     m_CalcStr = _("Inputs retained. Choose Calculate lunar UTC to run the watch-time search.\nResults will appear here when the calculation completes.");
-    m_androidLunarInputs.clear(); m_bCalculated = false;
     return;
   }
 #endif
@@ -722,7 +741,7 @@ void Sight::Recompute(double clock_offset) {
     case LUNAR:
       RecomputeLunar();
 #ifdef __OCPN__ANDROID__
-      m_androidLunarInputs = AndroidLunarInputs(clock_offset);
+      m_androidLunarInputs = LunarInputKey(clock_offset);
       m_androidLunarRetainedInputs = m_androidLunarInputs;
 #endif
       break;

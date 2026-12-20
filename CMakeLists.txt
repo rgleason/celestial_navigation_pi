@@ -74,14 +74,14 @@ set(LONG_DESCRIPTION
 )
 set(VERSION_MAJOR "2")
 set(VERSION_MINOR "9")
-set(VERSION_PATCH "16")
+set(VERSION_PATCH "17")
 set(VERSION_TWEAK "0")
 set(VERSION_DATE  "20/12/2026" )# DD/MM/YYYY format
 set(OCPN_MIN_VERSION "improve")
 
 set(OCPN_API_VERSION_MAJOR "1")
 set(OCPN_API_VERSION_MINOR "18")
-set(TP_COMMENT "  * Fix Android crash in the Plugins list after import; add Bubble Horizon")
+set(TP_COMMENT "  * Keep desktop Lunar sight editing responsive during parameter changes")
 
 set(PARENT "opencpn")
 

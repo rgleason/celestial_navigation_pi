@@ -168,12 +168,12 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
         m_cbArtificialHorizon->SetValue(choice == m_cbArtificialHorizon);
         m_cbBubbleHorizon->SetValue(choice == m_cbBubbleHorizon);
       }
-      Recompute();
+      UpdateSight();
     });
   }
   m_tDipShortDistance->Bind(wxEVT_TEXT, [this](wxCommandEvent&) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   });
 
   m_tShiftNm->SetValue(wxString::Format(_T("%.2f"), m_Sight.m_ShiftNm));
@@ -212,7 +212,7 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
       m_Sight.m_ColourName = wxGetTranslation(SightPalette()[selection].name);
       m_ColourPicker->SetColour(SightPalette()[selection].Colour());
       MarkDirty();
-      Recompute();
+      UpdateSight();
     } else {
       // The native picker below remains the custom-colour editor.
       m_ColourPicker->SetFocus();
@@ -282,17 +282,17 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_lunarBodyDistanceContact->Bind(wxEVT_CHOICE,
                                    [this](wxCommandEvent&) {
                                      MarkDirty();
-                                     Recompute();
+                                     UpdateSight();
                                    });
   m_lunarMoonAltitudeUncertainty->Bind(
       wxEVT_TEXT, [this](wxCommandEvent&) {
         MarkDirty();
-        Recompute();
+        UpdateSight();
       });
   m_lunarBodyAltitudeUncertainty->Bind(
       wxEVT_TEXT, [this](wxCommandEvent&) {
         MarkDirty();
-        Recompute();
+        UpdateSight();
       });
 
   m_lunarTimingBox = new wxStaticBoxSizer(
@@ -312,7 +312,7 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_lunarTimingBox->Add(basisNote, 0, wxALL | wxEXPAND, 5);
   m_lunarTimeBasis->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   });
   m_lunarSeparateTimes =
       new wxCheckBox(m_lunarTimingBox->GetStaticBox(), wxID_ANY,
@@ -378,32 +378,32 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   m_lunarSeparateTimes->Bind(wxEVT_CHECKBOX,
                              [this](wxCommandEvent&) {
                                MarkDirty();
-                               Recompute();
+                               UpdateSight();
                              });
   m_lunarMovingObserver->Bind(wxEVT_CHECKBOX,
                               [this](wxCommandEvent&) {
                                 MarkDirty();
-                                Recompute();
+                                UpdateSight();
                               });
   m_lunarMoonTime->Bind(wxEVT_TIME_CHANGED,
                         [this](wxDateEvent&) {
                           MarkDirty();
-                          Recompute();
+                          UpdateSight();
                         });
   m_lunarBodyTime->Bind(wxEVT_TIME_CHANGED,
                         [this](wxDateEvent&) {
                           MarkDirty();
-                          Recompute();
+                          UpdateSight();
                         });
   m_lunarCourseTrue->Bind(wxEVT_TEXT,
                           [this](wxCommandEvent&) {
                             MarkDirty();
-                            Recompute();
+                            UpdateSight();
                           });
   m_lunarSpeedKnots->Bind(wxEVT_TEXT,
                           [this](wxCommandEvent&) {
                             MarkDirty();
-                            Recompute();
+                            UpdateSight();
                           });
   UpdateLunarTimeControls();
   m_panel2->FitInside();
@@ -431,7 +431,7 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
 #ifdef __OCPN__ANDROID__
       if (m_androidSeconds) m_androidSeconds->SetValue(UtcDateTime::Fields(markedUtc).sec + markedUtc.GetMillisecond() / 1000.0);
 #endif
-      Recompute();
+      UpdateSight();
     });
   }
 
@@ -584,7 +584,7 @@ SightDialog::SightDialog(wxWindow* parent, Sight& s, int clock_offset,
   Bind(wxEVT_CLOSE_WINDOW, &SightDialog::OnWindowClose, this);
 
   m_breadytorecompute = true;
-  Recompute();
+  UpdateSight();
   m_transaction.StartTracking();
 }
 
@@ -661,7 +661,7 @@ void SightDialog::ApplyFindPosition(const Sight& candidate) {
   m_Sight.m_DRBoatPosition = candidate.m_DRBoatPosition;
   m_Sight.m_DRMagneticAzimuth = candidate.m_DRMagneticAzimuth;
   MarkDirty();
-  Recompute();
+  UpdateSight();
 }
 
 void SightDialog::OnFindBody(wxCommandEvent& event) {
@@ -680,8 +680,14 @@ void SightDialog::OnFindBody(wxCommandEvent& event) {
     // POBsoft (1985-2026): Results must prepare the deferred Android search.
     // Cancellation returns to this editor without an empty results surface.
     if (!CalculateAndroidLunar()) return;
-#endif
     LunarResultsDialog lunarresults_dialog(this, m_Sight);
+#else
+    Recompute();
+    // Browsing alternate candidates changes the results dialog's report.
+    // Keep the editor's solution and default candidate intact for saving.
+    Sight preview = m_Sight;
+    LunarResultsDialog lunarresults_dialog(this, preview);
+#endif
     lunarresults_dialog.ShowModal();
   } else {
     Sight candidate = m_Sight;
@@ -858,7 +864,14 @@ void SightDialog::OnSetDefaults(wxCommandEvent& event) {
 }
 
 void SightDialog::RecomputeDMM() {
-#ifdef __OCPN__ANDROID__
+#ifndef __OCPN__ANDROID__
+  if (!m_breadytorecompute) return;
+  // SetValue sends a text event even for unchanged text. Format all three
+  // angles silently, then read the final displayed values together.
+  for (auto* field : {m_tMeasurement, m_tLunarMoonAltitude, m_tLunarBodyAltitude})
+    field->ChangeValue(toSDMM_PlugIn(0, ReadSightAngle(field->GetValue()), true));
+  UpdateSight(m_notebook1->GetCurrentPage() == m_panel81);
+#else
   // POBsoft (1985-2026): native page events during decoration precede the
   // exact decimal fields. Never parse the temporary desktop-rounded text.
   if (!m_breadytorecompute) return;
@@ -869,29 +882,12 @@ void SightDialog::RecomputeDMM() {
     return;
   }
   Recompute();
-#endif
-
   m_Sight.m_Measurement = ReadSightAngle(m_tMeasurement->GetValue());
-#ifdef __OCPN__ANDROID__
   m_tMeasurement->ChangeValue(celestial_android::NumberText(m_Sight.m_Measurement));
-#else
-  m_tMeasurement->SetValue(toSDMM_PlugIn(0, m_Sight.m_Measurement, true));
-#endif
-  m_Sight.m_LunarMoonAltitude =
-      ReadSightAngle(m_tLunarMoonAltitude->GetValue());
-#ifdef __OCPN__ANDROID__
+  m_Sight.m_LunarMoonAltitude = ReadSightAngle(m_tLunarMoonAltitude->GetValue());
   m_tLunarMoonAltitude->ChangeValue(celestial_android::NumberText(m_Sight.m_LunarMoonAltitude));
-#else
-  m_tLunarMoonAltitude->SetValue(
-      toSDMM_PlugIn(0, m_Sight.m_LunarMoonAltitude, true));
-#endif
-  m_Sight.m_LunarBodyAltitude =
-      ReadSightAngle(m_tLunarBodyAltitude->GetValue());
-#ifdef __OCPN__ANDROID__
+  m_Sight.m_LunarBodyAltitude = ReadSightAngle(m_tLunarBodyAltitude->GetValue());
   m_tLunarBodyAltitude->ChangeValue(celestial_android::NumberText(m_Sight.m_LunarBodyAltitude));
-#else
-  m_tLunarBodyAltitude->SetValue(
-      toSDMM_PlugIn(0, m_Sight.m_LunarBodyAltitude, true));
 #endif
 }
 
@@ -980,7 +976,7 @@ bool SightDialog::AndroidInputsValid(wxString* error) const {
 }
 #endif
 
-void SightDialog::Recompute() {
+void SightDialog::UpdateSight(bool requireLunarResult) {
   const auto selectedType =
       static_cast<Sight::Type>(m_cType->GetSelection());
   const bool leavingLunar =
@@ -1116,9 +1112,7 @@ void SightDialog::Recompute() {
 
   m_Sight.m_Measurement = ReadSightAngle(m_tMeasurement->GetValue());
 
-  double measurementcertainty;
-  m_tMeasurementCertainty->GetValue().ToDouble(&measurementcertainty);
-  m_Sight.m_MeasurementCertainty = measurementcertainty;
+  m_tMeasurementCertainty->GetValue().ToDouble(&m_Sight.m_MeasurementCertainty);
 
   m_Sight.m_LunarMoonAltitude =
       ReadSightAngle(m_tLunarMoonAltitude->GetValue());
@@ -1167,19 +1161,42 @@ void SightDialog::Recompute() {
 
   m_Sight.m_bMagneticNorth = m_cbMagneticAzimuth->GetValue();
 
-  double shiftnm, shiftbearing;
-  m_tShiftNm->GetValue().ToDouble(&shiftnm);
-  m_Sight.m_ShiftNm = shiftnm;
-  m_tShiftBearing->GetValue().ToDouble(&shiftbearing);
-  m_Sight.m_ShiftBearing = shiftbearing;
+  m_tShiftNm->GetValue().ToDouble(&m_Sight.m_ShiftNm);
+  m_tShiftBearing->GetValue().ToDouble(&m_Sight.m_ShiftBearing);
   m_Sight.m_bMagneticShiftBearing = m_cbMagneticShiftBearing->GetValue();
 
-  m_Sight.Recompute(m_clock_offset);
 #ifdef __OCPN__ANDROID__
+  m_Sight.Recompute(m_clock_offset);
   // Focus/spin events with unchanged inputs must not reset report scrolling.
   if (m_tCalculations->GetValue() != m_Sight.m_CalcStr)
-#endif
     m_tCalculations->SetValue(m_Sight.m_CalcStr);
+#else
+  if (selectedType == Sight::LUNAR) {
+    // Keep edits cheap. The first request for Calculations, Time or Save
+    // runs the same full solver as before, including no-solution reports.
+    // Avoid checking local ephemeris files on every keystroke when
+    // there is no previous solution to reuse.
+    const bool canReuse = m_Sight.m_LunarCalculation && !m_solvedLunarInputs.empty();
+    const auto inputs = requireLunarResult || canReuse
+                            ? m_Sight.LunarInputKey(m_clock_offset)
+                            : std::string();
+    if (!canReuse || inputs != m_solvedLunarInputs) {
+      if (requireLunarResult) {
+        wxBusyCursor busy;
+        m_Sight.Recompute(m_clock_offset);
+        m_solvedLunarInputs = inputs;
+      } else {
+        m_solvedLunarInputs.clear();
+        m_Sight.InvalidateLunarResult(m_clock_offset);
+      }
+      m_tCalculations->ChangeValue(m_Sight.m_CalcStr);
+    }
+  } else {
+    m_solvedLunarInputs.clear();
+    m_Sight.Recompute(m_clock_offset);
+    m_tCalculations->SetValue(m_Sight.m_CalcStr);
+  }
+#endif
 
   Refresh();
 }

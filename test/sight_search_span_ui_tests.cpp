@@ -169,6 +169,15 @@ TEST(SightSearchSpanUi, DefaultsEditXmlReloadAndCancelPreserveValues) {
         EXPECT_EQ(1, visits);
         EXPECT_DOUBLE_EQ(editedSpan, main.m_Sights[0].m_TimeCertainty);
         EXPECT_EQ("medium violet red", main.m_Sights[0].m_ColourName);
+        const auto savedResult = main.m_Sights[0].m_LunarCalculation;
+        const auto savedCorrection = main.m_Sights[0].m_TimeCorrection;
+        if (type == Sight::LUNAR) {
+          ASSERT_TRUE(savedResult);
+          const auto& options = main.m_Sights[0].m_LunarSolveOptions;
+          EXPECT_EQ(-editedSpan / 2., options.start_offset_seconds);
+          EXPECT_EQ(editedSpan / 2., options.end_offset_seconds);
+          EXPECT_FALSE(main.m_Sights[0].m_CalcStr.empty());
+        }
         ExpectSavedSpan(xml, editedSpan);
         EXPECT_TRUE(XmlContents(xml).Contains("ColourName=\"medium violet red\""));
         const wxString beforeCancel = XmlContents(xml);
@@ -184,6 +193,8 @@ TEST(SightSearchSpanUi, DefaultsEditXmlReloadAndCancelPreserveValues) {
         Edit(&main);
         EXPECT_EQ(2, visits);
         EXPECT_DOUBLE_EQ(editedSpan, main.m_Sights[0].m_TimeCertainty);
+        EXPECT_EQ(savedResult, main.m_Sights[0].m_LunarCalculation);
+        EXPECT_EQ(savedCorrection, main.m_Sights[0].m_TimeCorrection);
         EXPECT_EQ(beforeCancel, XmlContents(xml));
         EXPECT_DOUBLE_EQ(original.m_Measurement, main.m_Sights[0].m_Measurement);
         EXPECT_EQ(original.m_DateTime, main.m_Sights[0].m_DateTime);
@@ -191,10 +202,20 @@ TEST(SightSearchSpanUi, DefaultsEditXmlReloadAndCancelPreserveValues) {
           Main reloaded(&frame, &plugin);
           ASSERT_EQ(1u, reloaded.m_Sights.size());
           EXPECT_DOUBLE_EQ(editedSpan, reloaded.m_Sights[0].m_TimeCertainty);
+          if (type == Sight::LUNAR) {
+            EXPECT_EQ(savedCorrection, reloaded.m_Sights[0].m_TimeCorrection);
+          }
           EXPECT_EQ("medium violet red", reloaded.m_Sights[0].m_ColourName);
           SightDialog dialog(&frame, reloaded.m_Sights[0], 0);
           ASSERT_NE(nullptr, SearchSpan(&dialog));
           EXPECT_EQ(editedSpan, SearchSpan(&dialog)->GetValue());
+          if (type == Sight::LUNAR) {
+            // Hidden sights load their saved correction, then rebuild the
+            // full report when requested. The report itself isn't in XML.
+            dialog.Recompute();
+            EXPECT_EQ(main.m_Sights[0].m_CalcStr, reloaded.m_Sights[0].m_CalcStr);
+            EXPECT_EQ(savedCorrection, reloaded.m_Sights[0].m_TimeCorrection);
+          }
         }
       }
     }
