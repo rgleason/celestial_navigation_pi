@@ -848,7 +848,7 @@ TEST(LunarUiSmoke, TimeEntryAndResultModesPreserveRecordedInputs) {
       auto* showEcliptic = FindPlannerControl<wxCheckBox>(bodiesPage,
           [](wxCheckBox* c) { return c->GetLabel() == "Show ecliptic"; });
       auto* showMoonPath = FindPlannerControl<wxCheckBox>(bodiesPage,
-          [](wxCheckBox* c) { return c->GetLabel() == "Show Moon path"; });
+          [](wxCheckBox* c) { return c->GetLabel() == "Show Moon path (SHA/Dec)"; });
       ASSERT_NE(planningMode, nullptr);
       EXPECT_EQ(3, planningMode->GetCount());
       EXPECT_EQ(wxNOT_FOUND, planningMode->FindString("Show All"));
