@@ -30,7 +30,7 @@ parameters:
 # (ci/circleci_jobs.py: every job with a deploy-code step), and
 # publication-contracts checks that every workflow builds the same jobs.
 #
-# No Android builds (tp-setup.py --android no).
+#   build-android-<abi>                       abi: arm64
 #   build-macos-universal
 #   build-msvc-wx32-2022, build-msvc-wx33-win64
 #   build-flatpak-x86_64-<sdk>, build-flatpak-aarch64-<sdk>   sdk: 22.08 24.08 25.08 26.08
@@ -103,6 +103,10 @@ workflows:
               <<: *std-filters
           - build-ubuntu-x86_64-jammy:
               <<: *std-filters
+          - build-android:
+              name: build-android-<< matrix.abi >>
+              matrix: {parameters: {abi: [arm64]}}
+              <<: *std-filters
           - publication-stage:
               requires: &all-builds
                 - build-macos-universal
@@ -114,6 +118,7 @@ workflows:
                 - build-debian-arm64
                 - build-debian-armhf
                 - build-ubuntu-x86_64-jammy
+                - build-android
               <<: *std-filters
           - publication-upload:
               requires: [publication-stage]
@@ -158,6 +163,10 @@ workflows:
               <<: *release-filters
           - build-ubuntu-x86_64-jammy:
               <<: *release-filters
+          - build-android:
+              name: build-android-<< matrix.abi >>
+              matrix: {parameters: {abi: [arm64]}}
+              <<: *release-filters
           - stage-publication:
               requires:
                 - publication-contracts
@@ -171,6 +180,7 @@ workflows:
                 - build-debian-arm64
                 - build-debian-armhf
                 - build-ubuntu-x86_64-jammy
+                - build-android
               <<: *release-filters
           # Early catalogue check, before the approval: a downgrade, an already
           # catalogued version or a schema problem stops the release here.
@@ -231,6 +241,10 @@ workflows:
               <<: *tag-filters
           - build-ubuntu-x86_64-jammy:
               <<: *tag-filters
+          - build-android:
+              name: build-android-<< matrix.abi >>
+              matrix: {parameters: {abi: [arm64]}}
+              <<: *tag-filters
           - publication-stage:
               requires: *all-builds
               <<: *tag-filters
@@ -269,18 +283,9 @@ workflows:
               name: build-debian-armhf-<< matrix.release >>
               matrix: {parameters: {release: [bookworm, trixie]}}
           - build-ubuntu-x86_64-jammy
-
-    android_validation:
-        when:
-            or:
-              - equal: [tp-review, << pipeline.git.branch >>]
-              - equal: [android-test, << pipeline.parameters.only >>]
-        jobs:
-          - publication-contracts
-          - verify-mobile:
-              matrix:
-                parameters:
-                    abi: [arm64, armhf]
+          - build-android:
+              name: build-android-<< matrix.abi >>
+              matrix: {parameters: {abi: [arm64]}}
 
 orbs:
     cloudsmith: cloudsmith/cloudsmith@3.0.0
@@ -419,21 +424,6 @@ commands:
 # provide the wxWidgets QT information.
 
 jobs:
-    verify-mobile:
-        parameters:
-            abi: {type: string}
-        docker:
-        - image: cimg/android:2023.12-ndk
-        resource_class: large
-        steps:
-        - checkout
-        - run:
-            name: Check Android package and page alignment without publication
-            command: bash ci/circleci-build-android-<< parameters.abi >>.sh
-            no_output_timeout: 30m
-        - store_artifacts:
-            path: artifacts/android-<< parameters.abi >>
-            destination: validation
 ## ---------------------
 ## Publication (ci/PUBLISHING.md)
 ## ---------------------
@@ -828,4 +818,29 @@ jobs:
               echo "deb [trusted=yes] https://ppa.launchpadcontent.net/opencpn/opencpn/ubuntu/ jammy main" | sudo tee -a /etc/apt/sources.list
         - run: chmod a+x ci/*.sh
         - run: ci/circleci-build-debian.sh
+        - deploy-code
+    # Android, one job per ABI; the workflows run it per ABI (matrix). The plugin
+    # is built in build/ so deploy-code finds its tarball, XML and
+    # cloudsmith-upload.sh there, as for the other builds. The arm64 build also
+    # checks 16 KB page alignment (ci/verify-android-pages.py).
+    build-android:
+        parameters:
+            abi: {type: string}
+        docker:
+        - image: cimg/android:2023.12-ndk
+        resource_class: large
+        environment:
+            OCPN_TARGET: android-<< parameters.abi >>
+            CLOUDSMITH_PKG_EXT: gz
+            DEPLOY_USE_ORB: true
+        steps:
+        - skip-unless-selected
+        - checkout
+        - run:
+            name: Build the Android << parameters.abi >> plugin and check its package
+            command: ANDROID_PLUGIN_BUILD="$PWD/build" bash ci/circleci-build-android-<< parameters.abi >>.sh
+            no_output_timeout: 30m
+        - store_artifacts:
+            path: artifacts/android-<< parameters.abi >>
+            destination: validation
         - deploy-code
