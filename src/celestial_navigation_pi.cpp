@@ -81,8 +81,34 @@ extern "C" DECL_EXP void destroy_pi(opencpn_plugin* p) { delete p; }
 //
 //---------------------------------------------------------------------------------------------------------
 
+#ifdef __OCPN__ANDROID__
+// OpenCPN 5.14 copies the Plugins-list icon with pbm0->GetSubBitmap(), then
+// unloads a disabled plugin (a new import starts disabled) and keeps the copy.
+// GetSubBitmap() is virtual, so it runs in whichever wx built the wxBitmap
+// object. On Android this plugin links its own static wx: a wxBitmap it built
+// makes a copy whose data has a vtable inside this library, and the next
+// Plugins list crashes in wxGDIObject::IsOk() once the library is unloaded.
+// The host must therefore build the wxBitmap object itself, not only its
+// image: m_panelBitmap is initialized directly from GetBitmapFromSVGFile(),
+// which C++17 guarantees constructs it in place inside OpenCPN's libgorp.
+// Assigning or copying into it would run this library's wx again.
+static_assert(__cplusplus >= 201703L,
+              "Android panel icon relies on C++17 guaranteed copy elision");
+
+static wxBitmap HostBuiltPanelBitmap() {
+  wxFileName svg;
+  svg.SetPath(celestial_navigation_pi_DataDir());
+  svg.AppendDir("data");
+  svg.SetFullName("celestial_navigation_panel.svg");
+  return GetBitmapFromSVGFile(svg.GetFullPath(), 32, 32);
+}
+#endif
+
 celestial_navigation_pi::celestial_navigation_pi(void* ppimgr)
     : opencpn_plugin_118(ppimgr),
+#ifdef __OCPN__ANDROID__
+      m_panelBitmap(HostBuiltPanelBitmap()),
+#endif
       m_parent_window(nullptr),
       m_route_almanac_menu_id(-1),
       m_pCelestialNavigationDialog(nullptr),
@@ -111,13 +137,8 @@ celestial_navigation_pi::celestial_navigation_pi(void* ppimgr)
     wxInitAllImageHandlers();
   }
 #ifdef __OCPN__ANDROID__
-  // OpenCPN keeps the Plugins-list icon after it unloads a disabled plugin
-  // (a new import starts disabled). A bitmap made by this plugin's private
-  // static wx carries a vtable inside this library, so the list then crashes
-  // in wxGDIObject::IsOk(). Let the host's wx create the bitmap instead.
-  wxFileName svg(fn);
-  svg.SetExt("svg");
-  m_panelBitmap = GetBitmapFromSVGFile(svg.GetFullPath(), 32, 32);
+  // m_panelBitmap was built by OpenCPN in the initializer list: never assign
+  // to it here (see HostBuiltPanelBitmap).
   if (!m_panelBitmap.IsOk())
     wxLogWarning("Celestial Navigation Panel icon has NOT been loaded");
 #else
