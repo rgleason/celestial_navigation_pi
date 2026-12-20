@@ -30,7 +30,7 @@ parameters:
 # (ci/circleci_jobs.py: every job with a deploy-code step), and
 # publication-contracts checks that every workflow builds the same jobs.
 #
-# No Android builds (tp-setup.py --android no).
+#   build-android-arm64
 #   build-macos-universal
 #   build-msvc-wx32-2022, build-msvc-wx33-win64
 #   build-flatpak-x86_64-<sdk>, build-flatpak-aarch64-<sdk>   sdk: 22.08 24.08 25.08 26.08
@@ -75,6 +75,8 @@ workflows:
               - << pipeline.parameters.only >>
               - equal: [tp-review, << pipeline.git.branch >>]
         jobs:
+          - build-android-arm64:
+              <<: *std-filters
           - build-macos-universal:
               <<: *std-filters
           - build-msvc-wx32-2022:
@@ -105,6 +107,7 @@ workflows:
               <<: *std-filters
           - publication-stage:
               requires: &all-builds
+                - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
                 - build-msvc-wx33-win64
@@ -129,6 +132,8 @@ workflows:
           - publication-contracts:
               <<: *release-filters
           - publication-preflight:
+              <<: *release-filters
+          - build-android-arm64:
               <<: *release-filters
           - build-macos-universal:
               <<: *release-filters
@@ -162,6 +167,7 @@ workflows:
               requires:
                 - publication-contracts
                 - publication-preflight
+                - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
                 - build-msvc-wx33-win64
@@ -203,6 +209,8 @@ workflows:
               - << pipeline.parameters.only >>
               - equal: [tp-review, << pipeline.git.branch >>]
         jobs:
+          - build-android-arm64:
+              <<: *tag-filters
           - build-macos-universal:
               <<: *tag-filters
           - build-msvc-wx32-2022:
@@ -250,6 +258,7 @@ workflows:
               - << pipeline.parameters.only >>
               - equal: [tp-review, << pipeline.git.branch >>]
         jobs:
+          - build-android-arm64
           - build-macos-universal
           - build-msvc-wx32-2022
           - build-msvc-wx33-win64
@@ -620,6 +629,29 @@ jobs:
 ## Build jobs. Each starts with skip-unless-selected, which does nothing unless the
 ## pipeline parameter "only" is set (see the "selected" workflow).
 ## ---------------------
+    build-android-arm64:
+        docker:
+        - image: cimg/android:2023.12-ndk
+        resource_class: large
+        environment:
+            OCPN_TARGET: android-arm64
+            DEPLOY_USE_ORB: true
+            INSTALL_PYTHON: true
+        steps:
+        - skip-unless-selected
+        - checkout
+        - run: chmod a+x ci/*.sh
+        - run:
+            name: Build Android ARM64 and verify 16 KB page alignment
+            no_output_timeout: 30m
+            command: |
+              # deploy-code stages the CPack pair from build/. Keep the manual
+              # import package out of the shared release workspace.
+              ANDROID_PLUGIN_BUILD="$PWD/build" ANDROID_ARTIFACTS_DIR="$PWD/android-checks" \
+                bash ci/circleci-build-android-arm64.sh
+        - store_artifacts:
+            path: android-checks/android-pages.json
+        - deploy-code
     build-macos-universal:
         macos:
             xcode: 15.4.0

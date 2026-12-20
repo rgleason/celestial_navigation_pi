@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "armhf": true,
-  "android": false,
+  "android": true,
   "keep": [
     "cmake/PluginConfigure.cmake",
     "cmake/PluginLocalization.cmake",

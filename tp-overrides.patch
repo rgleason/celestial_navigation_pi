@@ -9,8 +9,8 @@
 +              - << pipeline.parameters.only >>
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
-           - build-macos-universal:
-@@ -119,5 +122,8 @@
+           - build-android-arm64:
+@@ -122,5 +125,8 @@
      # Prod: push to master. One approval, then Cloudsmith prod and the catalogue PR.
      release:
 -        unless: << pipeline.parameters.only >>
@@ -20,7 +20,7 @@
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
            - publication-contracts:
-@@ -193,5 +199,8 @@
+@@ -199,5 +205,8 @@
      # Beta: tag push. Approval, then Cloudsmith beta.
      tagged:
 -        unless: << pipeline.parameters.only >>
@@ -29,8 +29,8 @@
 +              - << pipeline.parameters.only >>
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
-           - build-macos-universal:
-@@ -237,5 +246,8 @@
+           - build-android-arm64:
+@@ -245,5 +254,8 @@
      # on any branch; nothing is staged, uploaded or released.
      selected:
 -        when: << pipeline.parameters.only >>
@@ -39,8 +39,8 @@
 +              - << pipeline.parameters.only >>
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
-           - build-macos-universal
-@@ -258,4 +270,16 @@
+           - build-android-arm64
+@@ -267,4 +279,16 @@
                matrix: {parameters: {release: [bookworm, trixie]}}
            - build-ubuntu-x86_64-jammy
 +
@@ -57,7 +57,7 @@
 +                    abi: [arm64, armhf]
  
  orbs:
-@@ -293,4 +317,12 @@
+@@ -302,4 +326,12 @@
                  default: true
          steps:
 +            - run:
@@ -70,7 +70,7 @@
 +                path: retained-artifacts
              - when:
                  condition:
-@@ -388,4 +420,19 @@
+@@ -397,4 +429,19 @@
  
  jobs:
 +    verify-mobile:
@@ -90,7 +90,7 @@
 +            destination: validation
  ## ---------------------
  ## Publication (ci/PUBLISHING.md)
-@@ -418,5 +465,11 @@
+@@ -427,5 +474,11 @@
              - run:
                  name: Upload to Cloudsmith, all or nothing
 -                command: python3 ci/publish_upload.py ~/ws/staged
@@ -103,7 +103,7 @@
 +                  fi
          - unless:
              condition: << pipeline.parameters.run_workflow_deploy >>
-@@ -440,8 +493,10 @@
+@@ -449,8 +502,10 @@
              name: Verify the release graph and the publication guards
              command: |
 -              sudo apt-get update && sudo apt-get install -y libxml2-utils
@@ -115,7 +115,23 @@
 +              python3 test/publication_metadata_test.py "$PWD"
      publication-preflight:
          docker:
-@@ -615,4 +670,8 @@
+@@ -587,5 +642,14 @@
+         - checkout
+         - run: chmod a+x ci/*.sh
+-        - run: bash ci/circleci-build-android-arm64.sh
++        - run:
++            name: Build Android ARM64 and verify 16 KB page alignment
++            no_output_timeout: 30m
++            command: |
++              # deploy-code stages the CPack pair from build/. Keep the manual
++              # import package out of the shared release workspace.
++              ANDROID_PLUGIN_BUILD="$PWD/build" ANDROID_ARTIFACTS_DIR="$PWD/android-checks" \
++                bash ci/circleci-build-android-arm64.sh
++        - store_artifacts:
++            path: android-checks/android-pages.json
+         - deploy-code
+     build-macos-universal:
+@@ -638,4 +702,8 @@
              shell: cmd.exe
              command: ci\circleci-build-msvc.bat
 +        - run:
@@ -124,7 +140,7 @@
 +            command: ./ci/check-msvc-mutex-imports.ps1 -BuildDirectory build
          - deploy-code
      build-msvc-wx33-win64:
-@@ -632,7 +691,11 @@
+@@ -655,7 +723,11 @@
          - checkout
          - run:
 -            privileged: False
