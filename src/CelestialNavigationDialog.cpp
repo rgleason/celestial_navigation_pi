@@ -361,6 +361,7 @@ CelestialNavigationDialog::CelestialNavigationDialog(
 
 bool CelestialNavigationDialog::BringToFront() {
 #ifdef __OCPN__ANDROID__
+  m_androidOverlaysEnabled = true;
   Show();
   Raise();
   return true;

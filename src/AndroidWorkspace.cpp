@@ -15,6 +15,7 @@ void CelestialNavigationDialog::BuildAndroidWorkspace() {
   header->SetBackgroundColour(wxColour(25, 59, 76));
   auto* row = new wxBoxSizer(wxHORIZONTAL);
   auto* title = new wxStaticText(header, wxID_ANY, _("Celestial Navigation"));
+  title->SetMinSize(wxSize(0, -1));
   title->GetHandle()->setStyleSheet("QLabel { color: white; font-size: 20pt; }");
   row->Add(title, 1, wxALIGN_CENTER_VERTICAL | wxALL, 12);
   m_markTimeButton->GetContainingSizer()->Detach(m_markTimeButton);
@@ -24,6 +25,13 @@ void CelestialNavigationDialog::BuildAndroidWorkspace() {
   auto* chart = new wxButton(header, wxID_ANY, _("Chart"));
   chart->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { m_Plugin->OnDialogClose(); });
   row->Add(chart, 0, wxALL, 8);
+  auto* close = new wxButton(header, wxID_ANY, _("Close"));
+  close->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+    // Keep the saved inclusion flags and the reusable wxQt workspace intact.
+    m_androidOverlaysEnabled = false;
+    m_Plugin->OnDialogClose();
+  });
+  row->Add(close, 0, wxALL, 8);
   header->SetSizer(row);
   root->Add(header, 0, wxEXPAND);
   auto* book = new wxNotebook(this, wxID_ANY);

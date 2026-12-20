@@ -454,7 +454,9 @@ bool celestial_navigation_pi::RenderGLOverlay(wxGLContext* pcontext,
 
 bool celestial_navigation_pi::RenderOverlayAll(piDC* dc, PlugIn_ViewPort* vp) {
   if (!m_pCelestialNavigationDialog) return false;
-#ifndef __OCPN__ANDROID__
+#ifdef __OCPN__ANDROID__
+  if (!m_pCelestialNavigationDialog->AndroidOverlaysEnabled()) return false;
+#else
   if (!m_pCelestialNavigationDialog->IsShown()) return false;
 #endif
 

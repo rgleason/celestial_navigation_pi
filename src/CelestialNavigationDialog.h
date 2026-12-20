@@ -58,6 +58,9 @@ public:
   CelestialNavigationDialog(wxWindow* parent, celestial_navigation_pi* ppi);
   ~CelestialNavigationDialog();
   bool BringToFront();
+#ifdef __OCPN__ANDROID__
+  bool AndroidOverlaysEnabled() const { return m_androidOverlaysEnabled; }
+#endif
   void UpdateSights();
 
   ClockCorrectionDialog* m_ClockCorrectionDialog;
@@ -109,6 +112,7 @@ private:
   wxPanel* m_androidCards = nullptr;
   wxButton* m_androidInclude = nullptr;
   bool m_androidRefreshPending = false;
+  bool m_androidOverlaysEnabled = true;
   QTimer* m_androidClockTimer = nullptr;
 #endif
   bool OpenXML(bool reportfailure);
