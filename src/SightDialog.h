@@ -28,6 +28,7 @@
 #ifndef _SIGHTDIALOG_H_
 #define _SIGHTDIALOG_H_
 
+#include <string>
 #include "wx/listctrl.h"
 #include "wx/calctrl.h"
 
@@ -60,19 +61,19 @@ public:
   void OnSetDefaults(wxCommandEvent& event);
   void Recompute(wxCommandEvent& event) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   }
   void RecomputeCalendar(wxCalendarEvent& event) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   }
   void RecomputeSpin(wxSpinEvent& event) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   }
   void RecomputeScroll(wxScrollEvent& event) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   }
   void RecomputeDMM(wxNotebookEvent& event) { RecomputeDMM(); }
   void RecomputeDMM(wxCommandEvent& event) {
@@ -82,13 +83,13 @@ public:
 
   void RecomputeColor(wxColourPickerEvent& event) {
     MarkDirty();
-    Recompute();
+    UpdateSight();
   }
   void NewBody();
   void NewBody(wxCommandEvent& event) {
     MarkDirty();
     NewBody();
-    Recompute();
+    UpdateSight();
   }
   void OnFindBody(wxCommandEvent& event);
   void OnFindLunarMoon(wxCommandEvent& event);
@@ -96,7 +97,9 @@ public:
   void OnShowDefinitions(wxCommandEvent& event);
 
   wxDateTime DateTime();
-  void Recompute();
+  // All save paths call this after ShowModal. Re-read controls even if the
+  // last typed value has not sent a change event.
+  void Recompute() { UpdateSight(true); }
   void RecomputeDMM();
   bool Accepted() const {
 #ifdef __OCPN__ANDROID__
@@ -124,6 +127,10 @@ private:
   bool AndroidInputsValid(wxString* error) const;
   bool CalculateAndroidLunar();
   wxButton* m_androidCalculateLunar = nullptr;
+#endif
+  void UpdateSight(bool requireLunarResult = false);
+#ifndef __OCPN__ANDROID__
+  std::string m_solvedLunarInputs;
 #endif
   void ApplyFindPosition(const Sight& candidate);
   void MarkDirty();

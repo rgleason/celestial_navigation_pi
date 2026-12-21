@@ -31,8 +31,8 @@
 #include <list>
 #ifdef __OCPN__ANDROID__
 #include <functional>
-#include <string>
 #endif
+#include <string>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -94,6 +94,10 @@ public:
   bool IsSelected() const { return m_bSelected; }
 
   void Recompute(double clock_offset);
+  // Identity of a lunar search within an editor session, including its
+  // external ephemeris inputs. Display settings do not affect the search.
+  std::string LunarInputKey(double clockOffset) const;
+  void InvalidateLunarResult(double clockOffset);
   void RebuildPolygons();
 
   wxString Alminac(wxDateTime time, double lat, double lon, double ghaast,
@@ -159,7 +163,6 @@ public:
   std::function<void()> m_androidCheckpoint;
   std::string m_androidLunarInputs;
   std::string m_androidLunarRetainedInputs;
-  std::string AndroidLunarInputs(double clockOffset) const;
 #endif
 
   double m_Measurement;  // Measurement angle in degrees (NaN is valid for all)
