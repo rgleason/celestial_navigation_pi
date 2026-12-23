@@ -85,7 +85,7 @@ echo Inserting metadata.xml into tarball (DOUBLE TAR REPACK)
 echo Using XML: %XML_FILE%
 echo Using TARBALL: %TARBALL%
 
-REM Extract outer tar.gz → inner.tar
+REM Extract outer tar.gz -> inner.tar
 gzip -d -c "%TARBALL%" > inner.tar
 
 REM Extract inner.tar into repack/
@@ -123,7 +123,7 @@ for %%A in ("%INNER_NAME%") do set SIZE=%%~zA
 echo Inner tar size: %SIZE%
 
 if "%SIZE%"=="0" (
-    echo ERROR: Inner tar is empty — aborting.
+    echo ERROR: Inner tar is empty - aborting.
     exit /b 1
 )
 

@@ -1,3 +1,5 @@
+# cmd.exe can misread batch files that have LF line endings.
+*.bat text eol=crlf
 # Preserve the qualified imported sources, coefficient packs and notices byte
 # for byte, including upstream line endings/whitespace, on every platform.
 compact/** -text -whitespace
