@@ -1,10 +1,15 @@
 @echo on
 setlocal enabledelayedexpansion
 
+echo RUN THIS PLUGIN FROM INSIDE THE PLUGIN DIRECTORY
+REM 1. Uses RelWithDebInfo.
+REM 2.  wxWidgets setup: C:\Users\fcgle\source\ocpn_wxWidgets
+REM 3. Create a tarball with metadata.xml injected into the tarball. (similar to cloudsmith-upload.sh) useful for importing and testing.
+REM 4. Copy the dll + pdb into the Visual Studio build/RelWithDebInfo/plugins ready for use.
 
-REM ---------------------------------------
-REM Use Git for Windows tar, gzip and bash
-REM ----------------------------------------
+REM -----------------------------------------------------------
+REM Use Git for Windows tar, gzip, bash -lives in usr/bin
+REM -----------------------------------------------------------
 set PATH=C:\Program Files\Git\usr\bin;%PATH%
 
 REM ------------------------------------------------------------
@@ -12,64 +17,71 @@ REM 0. Inject wxWidgets paths for PluginConfigure.cmake
 REM ------------------------------------------------------------
 set WX_ROOT=C:\Users\fcgle\source\ocpn_wxWidgets
 set WX_LIB=%WX_ROOT%\lib\vc_dll
-set WX_INC=%WX_ROOT%\include;%WX_LIB%\mswu
 
-set CMAKE_PREFIX_PATH=%WX_ROOT%
-set CMAKE_INCLUDE_PATH=%WX_INC%
-set CMAKE_LIBRARY_PATH=%WX_LIB%
-
+set wxWidgets_ROOT_DIR=%WX_ROOT%
+set wxWidgets_LIB_DIR=%WX_LIB%
 
 REM ------------------------------------------------------------
 REM 1. Define paths
 REM ------------------------------------------------------------
 set PLUGIN_ROOT=%cd%
 set BUILD_DIR=%PLUGIN_ROOT%\build
+set BUILD_DIR64=%PLUGIN_ROOT%\build64
 set PLUGIN_BUILD=%BUILD_DIR%\RelWithDebInfo
 
 set OCPN_ROOT=C:\Users\fcgle\source\opencpn
 set OCPN_BUILD=%OCPN_ROOT%\build\RelWithDebInfo
 set OCPN_SOLUTION=%OCPN_ROOT%\build\OpenCPN.sln
 
+echo PLUGIN_ROOT: %PLUGIN_ROOT%
+echo BUILD_DIR:   %BUILD_DIR%
+
 REM ------------------------------------------------------------
-REM 2. Remove build directory if it exists
+REM 2. Detect plugin name from directory
+REM ------------------------------------------------------------
+for %%D in ("%PLUGIN_ROOT%") do set PLUGIN_NAME=%%~nxD
+echo Plugin name detected: %PLUGIN_NAME%
+
+REM ------------------------------------------------------------
+REM 3. Remove build directories if they exist
 REM ------------------------------------------------------------
 if exist "%BUILD_DIR%" (
     echo Removing existing build directory...
     rmdir /S /Q "%BUILD_DIR%"
+)
+if exist "%BUILD_DIR64%" (
+    echo Removing existing build directory...
+    rmdir /S /Q "%BUILD_DIR64%"	
 )
 
 echo Creating fresh build directory...
 mkdir "%BUILD_DIR%"
 
 REM ------------------------------------------------------------
-REM 3. Run CMake configure + build
+REM 4. Run CMake configure + build
 REM ------------------------------------------------------------
 cd "%BUILD_DIR%"
 
 echo Configuring plugin build...
-cmake -T v143 -A Win32 -DOCPN_TARGET=MSVC ..
+cmake -T v143 -A Win32 -DOCPN_TARGET=MSVC .. >>OUTPUT.TXT 2>&1
 
 echo Building plugin (RelWithDebInfo)...
-cmake --build . --config RelWithDebInfo
+cmake --build . --config RelWithDebInfo >>OUTPUT.TXT 2>&1
 
 REM ------------------------------------------------------------
-REM 4. Generate Tarball and XML metadata
+REM 5. Generate Tarball and XML metadata
 REM ------------------------------------------------------------
 echo Running CPack to generate tarball and XML metadata...
-cmake --build . --config RelWithDebInfo --target package
+cmake --build . --config RelWithDebInfo --target package >>OUTPUT.TXT 2>&1
 
 REM ------------------------------------------------------------
-REM 5. Insert metadata.xml into tarball (DOUBLE‑TAR REPACK)
-REM ------------------------------------------------------------
-REM ------------------------------------------------------------
-REM Insert metadata.xml into tarball (DOUBLE‑TAR REPACK)
+REM 6. Insert metadata.xml into tarball - DOUBLE TAR REPACK
 REM ------------------------------------------------------------
 
-set PATH=C:\Program Files\Git\usr\bin;%PATH%
+for %%f in (%PLUGIN_NAME%-*.xml) do set XML_FILE=%%f
+for %%f in (%PLUGIN_NAME%-*.tar.gz) do set TARBALL=%%f
 
-for %%f in (celestial_navigation_pi-*.xml) do set XML_FILE=%%f
-for %%f in (celestial_navigation_pi-*.tar.gz) do set TARBALL=%%f
-
+echo Inserting metadata.xml into tarball (DOUBLE TAR REPACK)
 echo Using XML: %XML_FILE%
 echo Using TARBALL: %TARBALL%
 
@@ -84,13 +96,11 @@ tar -xf inner.tar -C repack
 REM Copy metadata.xml INTO repack directory
 copy /Y "%XML_FILE%" "repack\metadata.xml"
 
-REM Identify plugin directory
+REM Identify plugin directory inside tarball
 set PLUGIN_DIR=
 for /d %%D in (repack\*) do (
-    echo %%~nxD | findstr /i "celestial_navigation_pi" >nul
-    if !errorlevel! == 0 (
-        set PLUGIN_DIR=%%~nxD
-    )
+    echo %%~nxD | findstr /i "%PLUGIN_NAME%" >nul
+    if !errorlevel! == 0 set PLUGIN_DIR=%%~nxD
 )
 
 if "%PLUGIN_DIR%"=="" (
@@ -122,29 +132,20 @@ gzip -c "%INNER_NAME%" > "%TARBALL%"
 
 REM Cleanup
 del "%INNER_NAME%"
-
-REM Cleanup
 rmdir /s /q repack
 del inner.tar
 
-echo SUCCESS: metadata.xml inserted.
+echo SUCCESS: metadata.xml inserted inserted into tarball.
 
 REM ------------------------------------------------------------
-REM 6. Copy plugin DLL + PDB into OpenCPN plugin folder
+REM 7. Copy plugin DLL + PDB into OpenCPN plugin folder
 REM ------------------------------------------------------------
-echo Deploying plugin DLL and PDB into OpenCPN plugin directory...
+echo "Copying plugin DLL + PDB into Visual Studio OpenCPN plugin directory..."
 
-copy /Y "%PLUGIN_BUILD%\celestial_navigation_pi.dll" "%OCPN_BUILD%\plugins\"
-copy /Y "%PLUGIN_BUILD%\celestial_navigation_pi.pdb" "%OCPN_BUILD%\plugins\"
+copy /Y "%PLUGIN_BUILD%\%PLUGIN_NAME%.dll" "%OCPN_BUILD%\plugins\"
+copy /Y "%PLUGIN_BUILD%\%PLUGIN_NAME%.pdb" "%OCPN_BUILD%\plugins\"
 
-echo Plugin deployed successfully.
+echo Plugin deployed successfully to Visual Studio.
 
-REM ------------------------------------------------------------
-REM 7. Run Cloudsmith upload script
-REM ------------------------------------------------------------
-echo Running Cloudsmith upload script...
-REM bash "%PLUGIN_ROOT%\cloudsmith_upload2.sh"
-
-echo Cloudsmith upload complete.
 
 endlocal
