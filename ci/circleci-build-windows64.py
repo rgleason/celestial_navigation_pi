@@ -53,14 +53,18 @@ def download(url, path, expected):
 
 def prepare_sdk():
     pin = json.loads((ROOT / 'ci/windows64-sdk.json').read_text())
+    if os.environ.get('WX_VER', '34') != '34' or pin['wx_version'] != '3.4.0':
+        raise RuntimeError('Windows x64 requires wxWidgets 3.4.0 (WX_VER=34)')
     installer = WORK / 'cache/host.exe'
     download(pin['host_url'], installer, pin['host_sha256'])
     host = WORK / 'host'
     run('7z', 'x', '-y', '-o' + str(host), installer)
     host_sdk.pe_sections(host / 'opencpn.exe')
+    host_sdk.validate_wx_dependencies(
+        [dll.name.lower() for dll in host.glob('wx*.dll')], pin['wx_version'])
     sdk = WORK / 'sdk'
     (sdk / 'lib').mkdir(parents=True)
-    for image, library in [('opencpn.exe', 'opencpn.lib'), ('z.dll', 'z.lib')]:
+    for image, library in [('opencpn.exe', 'opencpn.lib'), (pin['zlib_dll'], 'z.lib')]:
         host_sdk.import_library(host / image, sdk / 'lib' / library)
     (sdk / 'manifest.json').write_text(json.dumps(pin, indent=2))
     version = pin['wx_version']
@@ -77,7 +81,7 @@ def prepare_sdk():
         if matching.is_file() and digest(library) != digest(matching):
             raise RuntimeError('Host/toolkit runtime mismatch: ' + library.name)
     os.environ['PATH'] = str(host) + os.pathsep + str(wxlib) + os.pathsep + os.environ['PATH']
-    os.environ['WX_VER'] = '33'
+    os.environ['WX_VER'] = '34'
     os.environ['OCPN_TARGET'] = 'MSVC-x64'
     return sdk, wx, wxlib
 
@@ -162,7 +166,13 @@ def main():
     plugin_version, api_version = project_versions()
     values = verify_metadata(xml, plugin_version, api_version)
     xml.find('source').text = source_repository() + '/tree/' + revision
-    xml.find('tarball-url').text = source_repository() + '/releases/download/v' + plugin_version + '-alpha1/' + archives[0].name
+    if os.environ.get('CIRCLE_WORKFLOW_JOB_ID'):
+        # Only the retained qualification copy uses the CI artifact URL.
+        base = ('https://output.circle-artifacts.com/output/job/' +
+                os.environ['CIRCLE_WORKFLOW_JOB_ID'] + '/artifacts/0/qualification/')
+        xml.find('tarball-url').text = base + archives[0].name
+    else:
+        xml.find('tarball-url').text = source_repository() + '/releases/download/v' + plugin_version + '-alpha1/' + archives[0].name
     raw_xml = ET.tostring(xml, encoding='utf-8', xml_declaration=True)
     # Keep the original TP template XML in build/ for staged URLs.
     (ARTIFACTS / metadata[0].name).write_bytes(raw_xml)

@@ -5,7 +5,7 @@ echo "RUN THIS PLUGIN FROM INSIDE THE PLUGIN DIRECTORY"
 # Usage: bldwin.sh [32|64]     (default 32)
 #   32  Win32, wxWidgets 3.2 from C:\Users\fcgle\source\ocpn_wxWidgets, in build.
 #       Import the tarball into a 32-bit OpenCPN; nothing is copied.
-#   64  x64, wxWidgets 3.3.4 and opencpn.lib from the local OpenCPN x64 build,
+#   64  x64, wxWidgets 3.4.0 and opencpn.lib from the local OpenCPN x64 build,
 #       in build64. Copies the dll + pdb into that OpenCPN for debugging.
 # Both use RelWithDebInfo and put metadata.xml into the tarball for importing.
 
@@ -35,15 +35,16 @@ if [ "$BITS" = 32 ]; then
     CMAKE_ARGS=(-A Win32 -DOCPN_TARGET=MSVC)
 else
     BUILD_DIR="$PLUGIN_ROOT/build64"
-    export WX_VER=33
+    export WX_VER=34
     # CMake needs C:/ style paths in -D options.
     OCPN_WIN="$(cygpath -m "$OCPN_ROOT")"
-    export wxWidgets_ROOT_DIR="$OCPN_WIN/cache/wxWidgets-3.3.4"
+    export wxWidgets_ROOT_DIR="$OCPN_WIN/cache/wxWidgets-3.4.0"
     export wxWidgets_LIB_DIR="$wxWidgets_ROOT_DIR/lib/vc14x_x64_dll"
     OCPN_LIB="$OCPN_WIN/build/RelWithDebInfo/opencpn.lib"
     Z_ROOT="$OCPN_WIN/cache/vcpkg/installed/x64-windows"
     Z_LIB="$Z_ROOT/lib/z.lib"
-    for f in "$OCPN_LIB" "$Z_LIB" "$wxWidgets_LIB_DIR/wxbase33u.lib"; do
+    if [ -f "$Z_ROOT/lib/libz.lib" ]; then Z_LIB="$Z_ROOT/lib/libz.lib"; fi
+    for f in "$OCPN_LIB" "$Z_LIB" "$wxWidgets_LIB_DIR/wxbase34u.lib"; do
         if [ ! -f "$f" ]; then
             echo "ERROR: Missing $f - build OpenCPN x64 RelWithDebInfo first."
             exit 1

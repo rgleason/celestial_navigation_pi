@@ -3,6 +3,9 @@
   "armhf": true,
   "android": true,
   "keep": [
+    "ci/check-publication-config.py",
+    "ci/circleci-build-msvc-64.bat",
+    "msvc/win_deps.bat",
     "cmake/PluginConfigure.cmake",
     "cmake/PluginLocalization.cmake",
     "cmake/in-files/org.opencpn.OpenCPN.Plugin.yaml.in",

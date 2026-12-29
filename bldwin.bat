@@ -5,7 +5,7 @@ echo RUN THIS PLUGIN FROM INSIDE THE PLUGIN DIRECTORY
 REM Usage: bldwin.bat [32 or 64]     (default 32)
 REM   32  Win32, wxWidgets 3.2 from C:\Users\fcgle\source\ocpn_wxWidgets, in build.
 REM       Import the tarball into a 32-bit OpenCPN; nothing is copied.
-REM   64  x64, wxWidgets 3.3.4 and opencpn.lib from the local OpenCPN x64 build,
+REM   64  x64, wxWidgets 3.4.0 and opencpn.lib from the local OpenCPN x64 build,
 REM       in build64. Copies the dll + pdb into that OpenCPN for debugging.
 REM Both use RelWithDebInfo and put metadata.xml into the tarball for importing.
 
@@ -39,13 +39,14 @@ goto paths_done
 
 :paths64
 set BUILD_DIR=%PLUGIN_ROOT%\build64
-set WX_VER=33
-set wxWidgets_ROOT_DIR=%OCPN_ROOT%\cache\wxWidgets-3.3.4
+set WX_VER=34
+set wxWidgets_ROOT_DIR=%OCPN_ROOT%\cache\wxWidgets-3.4.0
 set wxWidgets_LIB_DIR=%wxWidgets_ROOT_DIR%\lib\vc14x_x64_dll
 set OCPN_LIB=%OCPN_BUILD%\opencpn.lib
 set Z_ROOT=%OCPN_ROOT%\cache\vcpkg\installed\x64-windows
 set Z_LIB=%Z_ROOT%\lib\z.lib
-for %%F in ("%OCPN_LIB%" "%Z_LIB%" "%wxWidgets_LIB_DIR%\wxbase33u.lib") do if not exist %%F (
+if exist "%Z_ROOT%\lib\libz.lib" set Z_LIB=%Z_ROOT%\lib\libz.lib
+for %%F in ("%OCPN_LIB%" "%Z_LIB%" "%wxWidgets_LIB_DIR%\wxbase34u.lib") do if not exist %%F (
     echo ERROR: Missing %%F - build OpenCPN x64 RelWithDebInfo first.
     exit /b 1
 )

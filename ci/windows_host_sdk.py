@@ -87,11 +87,15 @@ def imported_symbols(text):
 def validate_wx_dependencies(dependencies, version):
     if not dependencies:
         raise RuntimeError('No wxWidgets imports were found')
-    family = {'3.2.9': '32', '3.3.4': '334'}[version]
-    pattern = 'wx(?:base|msw)' + family + 'u(?:_[a-z0-9]+)?_vc14x_x64\\.dll'
+    if version != '3.4.0':
+        raise RuntimeError(f'Windows x64 requires the pinned wxWidgets 3.4.0 SDK, got {version}')
+    pattern = 'wx(?:base|msw)34u(?:_[a-z0-9]+)?_vc14x_x64\\.dll'
     for name in dependencies:
         if not re.fullmatch(pattern, name):
             raise RuntimeError(f'Unexpected wxWidgets ABI dependency: {name}')
+    required = {'wxbase34u_vc14x_x64.dll', 'wxmsw34u_core_vc14x_x64.dll'}
+    if not required.issubset(dependencies):
+        raise RuntimeError('Missing x64 wxWidgets 3.4 base or core DLL')
 
 def run(*args, **kwargs):
     subprocess.run([str(a) for a in args], check=True, **kwargs)
