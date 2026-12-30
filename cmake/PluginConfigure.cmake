@@ -763,6 +763,10 @@ if (NOT QT_ANDROID)
 
   message(STATUS "${CMLOC}wxWidgets components: ${wxWidgets_USE_LIBS}")
   find_package(wxWidgets REQUIRED COMPONENTS ${wxWidgets_USE_LIBS})
+  if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND
+     NOT wxWidgets_VERSION_STRING MATCHES "^3[.]4([.]|$)")
+    message(FATAL_ERROR "Windows x64 requires wxWidgets 3.4, found ${wxWidgets_VERSION_STRING}")
+  endif()
 
   if (MSVC)
     # Exclude wxexpat.lib, since we use our own version. Other things are

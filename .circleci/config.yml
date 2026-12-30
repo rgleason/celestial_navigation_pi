@@ -32,7 +32,7 @@ parameters:
 #
 #   build-android-arm64
 #   build-macos-universal
-#   build-msvc-wx32-2022, build-msvc-wx33-win64
+#   build-msvc-wx32-2022, build-msvc-wx34-win64
 #   build-flatpak-x86_64-<sdk>, build-flatpak-aarch64-<sdk>   sdk: 22.08 24.08 25.08 26.08
 #   build-debian-x86_64-<release>, build-debian-arm64-<release>
 #                                              release: bookworm trixie forky
@@ -81,7 +81,7 @@ workflows:
               <<: *std-filters
           - build-msvc-wx32-2022:
               <<: *std-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *std-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -110,7 +110,7 @@ workflows:
                 - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
-                - build-msvc-wx33-win64
+                - build-msvc-wx34-win64
                 - build-flatpak-x86_64
                 - build-flatpak-aarch64
                 - build-debian-x86_64
@@ -139,7 +139,7 @@ workflows:
               <<: *release-filters
           - build-msvc-wx32-2022:
               <<: *release-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *release-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -170,7 +170,7 @@ workflows:
                 - build-android-arm64
                 - build-macos-universal
                 - build-msvc-wx32-2022
-                - build-msvc-wx33-win64
+                - build-msvc-wx34-win64
                 - build-flatpak-x86_64
                 - build-flatpak-aarch64
                 - build-debian-x86_64
@@ -215,7 +215,7 @@ workflows:
               <<: *tag-filters
           - build-msvc-wx32-2022:
               <<: *tag-filters
-          - build-msvc-wx33-win64:
+          - build-msvc-wx34-win64:
               <<: *tag-filters
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
@@ -261,7 +261,7 @@ workflows:
           - build-android-arm64
           - build-macos-universal
           - build-msvc-wx32-2022
-          - build-msvc-wx33-win64
+          - build-msvc-wx34-win64
           - build-flatpak-x86_64:
               name: build-flatpak-x86_64-<< matrix.sdk >>
               matrix: {parameters: {sdk: ["22.08", "24.08", "25.08", "26.08"]}}
@@ -292,7 +292,6 @@ workflows:
                     abi: [arm64, armhf]
 
 orbs:
-    cloudsmith: cloudsmith/cloudsmith@3.0.0
     win: circleci/windows@5.1.0
     jq: circleci/jq@3.0.2
 
@@ -706,7 +705,7 @@ jobs:
             shell: powershell.exe
             command: ./ci/check-msvc-mutex-imports.ps1 -BuildDirectory build
         - deploy-code
-    build-msvc-wx33-win64:
+    build-msvc-wx34-win64:
         executor:
             name: win/server-2022
             shell: bash.exe
@@ -715,7 +714,7 @@ jobs:
             BUILD_ARCH: x86_64
             OCPN_ARCH: "64"
             MSVC_VERSION: 2022
-            WX_VER: 33
+            WX_VER: 34
             DEPLOY_USE_ORB: false
             CLOUDSMITH_PKG_EXT: gz
         steps:

@@ -33,6 +33,12 @@ def check(path):
         assert options.get("filters") == MASTER_ONLY, f"{name} must run on master only"
     builds = build_jobs("release", config)
     assert builds, "the release workflow has no build jobs (jobs with a deploy-code step)"
+    # Both wxWidgets generations identify as msvc-64 in the catalogue.
+    x64 = [name for name, job in config["jobs"].items()
+           if job.get("environment", {}).get("OCPN_ARCH") == "64"
+           and job["environment"].get("OCPN_TARGET") == "MSVC"]
+    assert x64 == ["build-msvc-wx34-win64"] and x64[0] in builds, x64
+    assert str(config["jobs"][x64[0]]["environment"]["WX_VER"]) == "34"
     # Every release job is a build job or one of the release steps.
     assert set(jobs) == builds | set(RELEASE_TAIL), (
         f"unexpected release jobs: {sorted(set(jobs) - builds - set(RELEASE_TAIL))}")

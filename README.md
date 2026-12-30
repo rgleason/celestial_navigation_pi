@@ -156,7 +156,16 @@ these files. DE440s improves supported Sun/Moon/Mercury/Venus ephemerides when
 available; the orientation and LOLA files add optional eclipse contact
 refinement only.
 
-Under windows, you must find the file "opencpn.lib" (Visual Studio) or "libopencpn.dll.a" (mingw) which is built in the build directory after compiling opencpn.  This file must be copied to the plugin directory.
+Starting with 2.9.20, Windows x64 requires OpenCPN built with wxWidgets
+3.4. Older Windows x64 hosts use the same catalogue identifier, `msvc-64`.
+Check the wxWidgets version in the OpenCPN startup log before updating.
+Windows x86 continues to use wxWidgets 3.2.
+
+For a local MSVC build, set the OpenCPN paths in `bldwin.bat` or `bldwin.sh`
+and run the script with `64` or `32`. The x64 build uses the matching
+OpenCPN import library and copies the plugin and debug symbols into the
+local OpenCPN build. The CI build uses the installer and wxWidgets archives
+pinned in `ci/windows64-sdk.json`.
 
 Build as normally:
 

@@ -1,5 +1,12 @@
 --- a/.circleci/config.yml
 +++ b/.circleci/config.yml
+@@ -33,5 +33,5 @@
+ #   build-android-arm64
+ #   build-macos-universal
+-#   build-msvc-wx32-2022, build-msvc-wx33-win64
++#   build-msvc-wx32-2022, build-msvc-wx34-win64
+ #   build-flatpak-x86_64-<sdk>, build-flatpak-aarch64-<sdk>   sdk: 22.08 24.08 25.08 26.08
+ #   build-debian-x86_64-<release>, build-debian-arm64-<release>
 @@ -71,5 +71,8 @@
      # Alpha: any branch except master, devel, tmp.
      build_all:
@@ -10,6 +17,20 @@
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
            - build-android-arm64:
+@@ -79,5 +82,5 @@
+           - build-msvc-wx32-2022:
+               <<: *std-filters
+-          - build-msvc-wx33-win64:
++          - build-msvc-wx34-win64:
+               <<: *std-filters
+           - build-flatpak-x86_64:
+@@ -108,5 +111,5 @@
+                 - build-macos-universal
+                 - build-msvc-wx32-2022
+-                - build-msvc-wx33-win64
++                - build-msvc-wx34-win64
+                 - build-flatpak-x86_64
+                 - build-flatpak-aarch64
 @@ -122,5 +125,8 @@
      # Prod: push to master. One approval, then Cloudsmith prod and the catalogue PR.
      release:
@@ -20,6 +41,20 @@
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
            - publication-contracts:
+@@ -134,5 +140,5 @@
+           - build-msvc-wx32-2022:
+               <<: *release-filters
+-          - build-msvc-wx33-win64:
++          - build-msvc-wx34-win64:
+               <<: *release-filters
+           - build-flatpak-x86_64:
+@@ -165,5 +171,5 @@
+                 - build-macos-universal
+                 - build-msvc-wx32-2022
+-                - build-msvc-wx33-win64
++                - build-msvc-wx34-win64
+                 - build-flatpak-x86_64
+                 - build-flatpak-aarch64
 @@ -199,5 +205,8 @@
      # Beta: tag push. Approval, then Cloudsmith beta.
      tagged:
@@ -30,7 +65,14 @@
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
            - build-android-arm64:
-@@ -245,5 +254,8 @@
+@@ -207,5 +216,5 @@
+           - build-msvc-wx32-2022:
+               <<: *tag-filters
+-          - build-msvc-wx33-win64:
++          - build-msvc-wx34-win64:
+               <<: *tag-filters
+           - build-flatpak-x86_64:
+@@ -245,10 +254,13 @@
      # on any branch; nothing is staged, uploaded or released.
      selected:
 -        when: << pipeline.parameters.only >>
@@ -40,10 +82,15 @@
 +              - equal: [tp-review, << pipeline.git.branch >>]
          jobs:
            - build-android-arm64
-@@ -267,4 +279,16 @@
-               matrix: {parameters: {release: [bookworm, trixie]}}
+           - build-macos-universal
+           - build-msvc-wx32-2022
+-          - build-msvc-wx33-win64
++          - build-msvc-wx34-win64
+           - build-flatpak-x86_64:
+               name: build-flatpak-x86_64-<< matrix.sdk >>
+@@ -268,6 +280,17 @@
            - build-ubuntu-x86_64-jammy
-+
+ 
 +    android_validation:
 +        when:
 +            or:
@@ -55,9 +102,12 @@
 +              matrix:
 +                parameters:
 +                    abi: [arm64, armhf]
- 
++
  orbs:
-@@ -302,4 +326,12 @@
+-    cloudsmith: cloudsmith/cloudsmith@3.0.0
+     win: circleci/windows@5.1.0
+     jq: circleci/jq@3.0.2
+@@ -302,4 +325,12 @@
                  default: true
          steps:
 +            - run:
@@ -70,7 +120,7 @@
 +                path: retained-artifacts
              - when:
                  condition:
-@@ -397,4 +429,19 @@
+@@ -397,4 +428,19 @@
  
  jobs:
 +    verify-mobile:
@@ -90,7 +140,7 @@
 +            destination: validation
  ## ---------------------
  ## Publication (ci/PUBLISHING.md)
-@@ -427,5 +474,11 @@
+@@ -427,5 +473,11 @@
              - run:
                  name: Upload to Cloudsmith, all or nothing
 -                command: python3 ci/publish_upload.py ~/ws/staged
@@ -103,7 +153,7 @@
 +                  fi
          - unless:
              condition: << pipeline.parameters.run_workflow_deploy >>
-@@ -449,8 +502,10 @@
+@@ -449,8 +501,10 @@
              name: Verify the release graph and the publication guards
              command: |
 -              sudo apt-get update && sudo apt-get install -y libxml2-utils
@@ -115,7 +165,7 @@
 +              python3 test/publication_metadata_test.py "$PWD"
      publication-preflight:
          docker:
-@@ -587,5 +642,14 @@
+@@ -587,5 +641,14 @@
          - checkout
          - run: chmod a+x ci/*.sh
 -        - run: bash ci/circleci-build-android-arm64.sh
@@ -131,16 +181,27 @@
 +            path: android-checks/android-pages.json
          - deploy-code
      build-macos-universal:
-@@ -638,4 +702,8 @@
+@@ -638,6 +701,10 @@
              shell: cmd.exe
              command: ci\circleci-build-msvc.bat
+-        - deploy-code
+-    build-msvc-wx33-win64:
 +        - run:
 +            name: Check x86 runtime compatibility
 +            shell: powershell.exe
 +            command: ./ci/check-msvc-mutex-imports.ps1 -BuildDirectory build
-         - deploy-code
-     build-msvc-wx33-win64:
-@@ -655,7 +723,11 @@
++        - deploy-code
++    build-msvc-wx34-win64:
+         executor:
+             name: win/server-2022
+@@ -648,5 +715,5 @@
+             OCPN_ARCH: "64"
+             MSVC_VERSION: 2022
+-            WX_VER: 33
++            WX_VER: 34
+             DEPLOY_USE_ORB: false
+             CLOUDSMITH_PKG_EXT: gz
+@@ -655,7 +722,11 @@
          - checkout
          - run:
 -            privileged: False

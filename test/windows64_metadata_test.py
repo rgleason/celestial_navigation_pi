@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Keep Windows x64 metadata tied to the checked-out release, across bumps."""
 import importlib.util
+import json
+import os
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import tempfile
@@ -22,6 +25,28 @@ SOURCE_CMAKE = '\n'.join([
 
 
 class WindowsMetadataTest(unittest.TestCase):
+    def test_x64_sdk_and_legacy_selectors(self):
+        pin = json.loads((root / 'ci/windows64-sdk.json').read_text())
+        self.assertEqual((pin['wx_version'], pin['zlib_dll']), ('3.4.0', 'libz.dll'))
+        for selector in ('32', '33', '334'):
+            with self.subTest(selector=selector), patch.dict(os.environ, WX_VER=selector):
+                with self.assertRaisesRegex(RuntimeError, 'WX_VER=34'):
+                    build.prepare_sdk()
+
+    def test_x64_rejects_mixed_legacy_and_incomplete_imports(self):
+        validate = build.host_sdk.validate_wx_dependencies
+        expected = ['wxbase34u_vc14x_x64.dll', 'wxmsw34u_core_vc14x_x64.dll']
+        validate(expected + ['wxmsw34u_html_vc14x_x64.dll'], '3.4.0')
+        for bad in ([], expected[:1], expected[1:],
+                    expected + ['wxbase32u_vc14x_x64.dll'],
+                    expected + ['wxmsw334u_html_vc14x_x64.dll'],
+                    expected + ['wxbase34u_vc14x.dll']):
+            with self.subTest(imports=bad), self.assertRaises(RuntimeError):
+                validate(bad, '3.4.0')
+        for version in ('3.2.9', '3.3.4'):
+            with self.subTest(version=version), self.assertRaises(RuntimeError):
+                validate(expected, version)
+
     def test_release_bump_uses_new_source_and_rejects_old_metadata(self):
         with tempfile.TemporaryDirectory() as temporary:
             cmake = Path(temporary) / 'CMakeLists.txt'
